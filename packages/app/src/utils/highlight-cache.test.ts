@@ -1,106 +1,28 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
-  createHighlightEngineLoader,
-  ensureHighlightEngineLoaded,
+  extensionFromPath,
+  highlightToKeyedLines,
   MAX_HIGHLIGHT_CHARS,
-  plainToKeyedLines,
   tokenizeToLines,
-  type HighlightEngine,
 } from "./highlight-cache";
 
-function createFakeEngine(): HighlightEngine {
-  return {
-    highlightCode: (code, filename) =>
-      code.split("\n").map((line) => [{ text: `${filename}:${line}`, style: "keyword" }]),
-    highlightCodeInSteps: function* (code, filename) {
-      yield undefined;
-      return code.split("\n").map((line) => [{ text: `${filename}:${line}`, style: "keyword" }]);
-    },
-    isLanguageSupported: (filename) => filename.endsWith("ts") || filename === "ts",
-    getLanguageForFile: () => null,
-    createCodeMirrorHighlightStyle: () => {
-      throw new Error("not used in unit fake");
-    },
-  };
-}
-
-describe("createHighlightEngineLoader", () => {
-  it("returns null before ready, deduplicates concurrent loads, notifies once, and stays synchronous", async () => {
-    let calls = 0;
-    const deferred = Promise.withResolvers<HighlightEngine>();
-    const loader = createHighlightEngineLoader(() => {
-      calls += 1;
-      return deferred.promise;
-    });
-
-    expect(loader.isReady()).toBe(false);
-    expect(loader.tokenizeToLines("const a = 1;", "ts")).toBeNull();
-    expect(loader.highlightToKeyedLines("const a = 1;", "ts")).toBeNull();
-
-    let notifications = 0;
-    const unsubscribe = loader.subscribe(() => {
-      notifications += 1;
-    });
-
-    const p1 = loader.ensureLoaded();
-    const p2 = loader.ensureLoaded();
-    expect(calls).toBe(1);
-    expect(p1).toBe(p2);
-    expect(notifications).toBe(0);
-
-    deferred.resolve(createFakeEngine());
-    await p1;
-
-    expect(loader.isReady()).toBe(true);
-    expect(notifications).toBe(1);
-    expect(loader.tokenizeToLines("const a = 1;", "ts")).toEqual([
-      [{ text: "ts:const a = 1;", style: "keyword" }],
-    ]);
-    expect(loader.highlightToKeyedLines("const a = 1;", "ts")).toEqual([
-      {
-        key: "line-0",
-        tokens: [{ key: "0-0", token: { text: "ts:const a = 1;", style: "keyword" } }],
-      },
-    ]);
-
-    // Subsequent ensureLoaded does not re-import or notify again.
-    await loader.ensureLoaded();
-    expect(calls).toBe(1);
-    expect(notifications).toBe(1);
-
-    unsubscribe();
+describe("extensionFromPath", () => {
+  it("extracts a lowercased extension regardless of absolute/relative path", () => {
+    expect(extensionFromPath("/repo/src/Index.TS")).toBe("ts");
+    expect(extensionFromPath("src/index.ts")).toBe("ts");
+    expect(extensionFromPath("a.b/c.tsx")).toBe("tsx");
   });
 
-  it("allows retrying after a failed load without notifying subscribers", async () => {
-    let attempts = 0;
-    const loader = createHighlightEngineLoader(async () => {
-      attempts += 1;
-      if (attempts === 1) {
-        throw new Error("chunk load failed");
-      }
-      return createFakeEngine();
-    });
-
-    let notifications = 0;
-    loader.subscribe(() => {
-      notifications += 1;
-    });
-
-    expect(await loader.ensureLoaded()).toBeNull();
-    expect(loader.isReady()).toBe(false);
-    expect(notifications).toBe(0);
-
-    expect(await loader.ensureLoaded()).not.toBeNull();
-    expect(loader.isReady()).toBe(true);
-    expect(notifications).toBe(1);
+  it("returns null for paths without a usable extension", () => {
+    expect(extensionFromPath(null)).toBeNull();
+    expect(extensionFromPath(undefined)).toBeNull();
+    expect(extensionFromPath("Makefile")).toBeNull();
+    expect(extensionFromPath(".gitignore")).toBeNull();
+    expect(extensionFromPath("trailingdot.")).toBeNull();
   });
 });
 
 describe("tokenizeToLines", () => {
-  beforeAll(async () => {
-    await ensureHighlightEngineLoaded();
-  });
-
   it("returns one token array per line for a supported language", () => {
     const lines = tokenizeToLines("const a = 1;\nconst b = 2;", "ts");
     expect(lines).not.toBeNull();
@@ -108,18 +30,24 @@ describe("tokenizeToLines", () => {
     expect(lines?.[0].some((token) => token.style === "keyword")).toBe(true);
   });
 
-  it.each(["diff", "patch"])("tokenizes %s fences with diff roles", (lang) => {
-    const lines = tokenizeToLines("--- a/f.ts\n+++ b/f.ts\n@@ -1 +1 @@\n-old\n+new", lang);
-    expect(lines).toEqual([
-      [{ text: "--- a/f.ts", style: "diffDeletion" }],
-      [{ text: "+++ b/f.ts", style: "diffAddition" }],
-      [{ text: "@@ -1 +1 @@", style: "meta" }],
-      [{ text: "-old", style: "diffDeletion" }],
-      [{ text: "+new", style: "diffAddition" }],
-    ]);
+  it.each(["bash", "sh", "shell", "zsh"])(
+    "tokenizes %s Markdown fences with shell syntax colors",
+    (language) => {
+      const lines = tokenizeToLines("if true; then\nfi", language);
+      expect(lines).toHaveLength(2);
+      expect(lines?.[0]).toContainEqual({ text: "if", style: "keyword" });
+      expect(lines?.[1]).toEqual([{ text: "fi", style: "keyword" }]);
+    },
+  );
+
+  it("keeps console fence output uncolored", () => {
+    const lines = tokenizeToLines('$ echo "hello"\nhello', "console");
+    expect(lines).toHaveLength(2);
+    expect(lines?.[0]).toContainEqual({ text: '"hello"', style: "string" });
+    expect(lines?.[1]).toEqual([{ text: "hello", style: null }]);
   });
 
-  it("returns null when there is no filename", () => {
+  it("returns null when there is no extension", () => {
     expect(tokenizeToLines("whatever", null)).toBeNull();
   });
 
@@ -141,12 +69,14 @@ describe("tokenizeToLines", () => {
   });
 });
 
-describe("plainToKeyedLines", () => {
-  it("builds unstyled keyed lines for plain fallback and enforces MAX_HIGHLIGHT_CHARS", () => {
-    expect(plainToKeyedLines("alpha\nbeta")).toEqual([
-      { key: "line-0", tokens: [{ key: "0-0", token: { text: "alpha", style: null } }] },
-      { key: "line-1", tokens: [{ key: "1-0", token: { text: "beta", style: null } }] },
-    ]);
-    expect(plainToKeyedLines("x".repeat(MAX_HIGHLIGHT_CHARS + 1))).toBeNull();
+describe("highlightToKeyedLines", () => {
+  it("produces stable keys for lines and tokens", () => {
+    const keyed = highlightToKeyedLines("const a = 1;", "ts");
+    expect(keyed?.[0].key).toBe("line-0");
+    expect(keyed?.[0].tokens[0].key).toBe("0-0");
+  });
+
+  it("returns null when highlighting is unavailable", () => {
+    expect(highlightToKeyedLines("text", null)).toBeNull();
   });
 });
