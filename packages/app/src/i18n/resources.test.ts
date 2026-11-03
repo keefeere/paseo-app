@@ -11,6 +11,7 @@ import { ja } from "./resources/ja";
 import { ko } from "./resources/ko";
 import { ptBR } from "./resources/pt-BR";
 import { ru } from "./resources/ru";
+import { uk } from "./resources/uk";
 import { zhCN } from "./resources/zh-CN";
 
 const locales = { ar, es, fr, ja, ko, "pt-BR": ptBR, ru, "zh-CN": zhCN } satisfies Record<
@@ -211,6 +212,7 @@ describe("translation resources", () => {
     expect(canonicalKeys(ko)).toEqual(englishKeys);
     expect(canonicalKeys(ptBR)).toEqual(englishKeys);
     expect(canonicalKeys(ru)).toEqual(englishKeys);
+    expect(canonicalKeys(uk)).toEqual(englishKeys);
     expect(canonicalKeys(zhCN)).toEqual(englishKeys);
   });
 
@@ -312,6 +314,7 @@ describe("translation resources", () => {
     expect(countMatchingEnglishStrings(ko)).toBeLessThan(maxFallbackStrings);
     expect(countMatchingEnglishStrings(ptBR)).toBeLessThan(maxFallbackStrings);
     expect(countMatchingEnglishStrings(ru)).toBeLessThan(maxFallbackStrings);
+    expect(countMatchingEnglishStrings(uk)).toBeLessThan(maxFallbackStrings);
     expect(countMatchingEnglishStrings(zhCN)).toBeLessThan(maxFallbackStrings);
   });
 
@@ -408,7 +411,7 @@ describe("translation resources", () => {
   });
 
   it("localizes the pull request empty state in every supported language", () => {
-    for (const resource of [ar, es, fr, ja, ko, ptBR, ru, zhCN]) {
+    for (const resource of [ar, es, fr, ja, ko, ptBR, ru, uk, zhCN]) {
       expect(resource.panels.pullRequest.emptyTitle).not.toBe(en.panels.pullRequest.emptyTitle);
       expect(resource.panels.pullRequest.emptyDescription).not.toBe(
         en.panels.pullRequest.emptyDescription,
@@ -446,6 +449,7 @@ describe("translation resources", () => {
     expect(findInterpolationMismatches(ko)).toEqual([]);
     expect(findInterpolationMismatches(ptBR)).toEqual([]);
     expect(findInterpolationMismatches(ru)).toEqual([]);
+    expect(findInterpolationMismatches(uk)).toEqual([]);
     expect(findInterpolationMismatches(zhCN)).toEqual([]);
   });
 
@@ -468,6 +472,7 @@ describe("translation resources", () => {
     expect(ko.modelSelector.modelCountPlural).toBe("모델 {{count}}개");
     expect(ptBR.modelSelector.modelCountPlural).toBe("{{count}} modelos");
     expect(ru.modelSelector.modelCountPlural).toBe("{{count}} моделей");
+    expect(uk.modelSelector.modelCountPlural).toBe("{{count}} моделей");
     expect(zhCN.modelSelector.modelCountPlural).toBe("{{count}} 个模型");
     expect(ar.settings.providers.models.many).toBe("{{count}} نماذج");
     expect(es.settings.providers.models.many).toBe("{{count}} modelos");
@@ -475,7 +480,12 @@ describe("translation resources", () => {
     expect(ja.settings.providers.models.many).toBe("{{count}}つのモデル");
     expect(ptBR.settings.providers.models.many).toBe("{{count}} modelos");
     expect(ru.settings.providers.models.many).toBe("{{count}} моделей");
+<<<<<<< HEAD
     expect(zhCN.settings.providers.models.many).toBe("{{count}} 个模型");
+=======
+    expect(uk.settings.providers.models.many).toBe("{{count}} моделей");
+    expect(zhCN.settings.providers.models.many).toBe("{{count}} 个 Model");
+>>>>>>> 2e796c046 (feat(i18n): add Ukrainian UI localization matching v0.15.0)
   });
 
   it("preserves reviewed Korean status labels", () => {
@@ -549,7 +559,7 @@ describe("translation resources", () => {
 
   it("keeps pull request panel and sidebar status group labels translated", () => {
     expect(findUntranslatedPullRequestPanelLabels()).toEqual([]);
-    for (const resource of [ar, es, fr, ja, ko, ptBR, ru, zhCN]) {
+    for (const resource of [ar, es, fr, ja, ko, ptBR, ru, uk, zhCN]) {
       const pr = resource.workspace.git.pr;
       const englishPr = en.workspace.git.pr;
       expect(pr.sections.activity).not.toBe(englishPr.sections.activity);
