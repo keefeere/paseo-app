@@ -140,6 +140,61 @@ it("allows a SideStore-only build number without changing the app version", () =
   expect(production.ios.buildNumber).toBe(nativeVersion.iosBuildNumber);
 }, 30_000);
 
+it("maps SideStore release numbers to increasing three-component iOS versions", () => {
+  const output = execFileSync(
+    process.execPath,
+    [require.resolve("expo/bin/cli"), "config", "--json"],
+    {
+      cwd: __dirname,
+      env: { ...process.env, APP_VARIANT: "sidestore", PASEO_SIDESTORE_RELEASE_NUMBER: "1" },
+      encoding: "utf8",
+    },
+  );
+  const exp = JSON.parse(output);
+  const nativeVersion = require("./native-release-version").getNativeReleaseVersion(
+    require("./package.json").version,
+  );
+  const [major, minor, patch] = nativeVersion.appVersion.split(".").map(Number);
+  expect(exp.version).toBe(nativeVersion.appVersion);
+  const expectedVersion = `${major}.${minor}.${patch * 1000 + 1}`;
+  expect(exp.ios.infoPlist.CFBundleShortVersionString).toBe(expectedVersion);
+  const introspected = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [require.resolve("expo/bin/cli"), "config", "--type", "introspect", "--json"],
+      {
+        cwd: __dirname,
+        env: { ...process.env, APP_VARIANT: "sidestore", PASEO_SIDESTORE_RELEASE_NUMBER: "1" },
+        encoding: "utf8",
+      },
+    ),
+  );
+  expect(introspected._internal.modResults.ios.infoPlist.CFBundleShortVersionString).toBe(
+    expectedVersion,
+  );
+  const production = JSON.parse(
+    execFileSync(process.execPath, [require.resolve("expo/bin/cli"), "config", "--json"], {
+      cwd: __dirname,
+      env: { ...process.env, APP_VARIANT: "production", PASEO_SIDESTORE_RELEASE_NUMBER: "1" },
+      encoding: "utf8",
+    }),
+  );
+  expect(production.ios.infoPlist.CFBundleShortVersionString).toBeUndefined();
+}, 30_000);
+
+it("rejects out-of-range SideStore release numbers", () => {
+  for (const value of ["0", "1000", "1.2"]) {
+    expect(() =>
+      execFileSync(process.execPath, [require.resolve("expo/bin/cli"), "config", "--json"], {
+        cwd: __dirname,
+        env: { ...process.env, APP_VARIANT: "sidestore", PASEO_SIDESTORE_RELEASE_NUMBER: value },
+        encoding: "utf8",
+        stdio: "pipe",
+      }),
+    ).toThrow(/PASEO_SIDESTORE_RELEASE_NUMBER must be an integer from 1 to 999/);
+  }
+}, 30_000);
+
 it("rejects invalid SideStore build numbers", () => {
   expect(() =>
     execFileSync(process.execPath, [require.resolve("expo/bin/cli"), "config", "--json"], {

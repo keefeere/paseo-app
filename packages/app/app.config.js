@@ -104,6 +104,21 @@ const variants = {
 const variant = variants[appVariant] ?? variants.production;
 const nativeReleaseVersion = getNativeReleaseVersion(pkg.version);
 const sidestoreBuildNumber = process.env.PASEO_SIDESTORE_BUILD_NUMBER;
+const sidestoreReleaseNumber = process.env.PASEO_SIDESTORE_RELEASE_NUMBER;
+if (
+  appVariant === "sidestore" &&
+  sidestoreReleaseNumber &&
+  (!/^[1-9]\d{0,2}$/.test(sidestoreReleaseNumber) || Number(sidestoreReleaseNumber) > 999)
+) {
+  throw new Error("PASEO_SIDESTORE_RELEASE_NUMBER must be an integer from 1 to 999");
+}
+const [releaseMajor, releaseMinor, releasePatch] = nativeReleaseVersion.appVersion
+  .split(".")
+  .map(Number);
+const sidestoreVersion =
+  appVariant === "sidestore" && sidestoreReleaseNumber
+    ? `${releaseMajor}.${releaseMinor}.${releasePatch * 1000 + Number(sidestoreReleaseNumber)}`
+    : undefined;
 if (
   appVariant === "sidestore" &&
   sidestoreBuildNumber &&
@@ -127,6 +142,7 @@ export default {
       infoPlist: {
         NSMicrophoneUsageDescription: "This app needs access to the microphone for voice commands.",
         ITSAppUsesNonExemptEncryption: false,
+        ...(sidestoreVersion ? { CFBundleShortVersionString: sidestoreVersion } : {}),
       },
       bundleIdentifier: variant.packageId,
       ...(variant.googleServiceInfoPlist
