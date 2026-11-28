@@ -139,6 +139,7 @@ export interface VoiceSessionHost {
     config: Pick<AgentSessionConfig, "systemPrompt" | "toolPolicy">;
   }): Promise<void>;
   sendSpokenInput(agentId: string, text: string): Promise<void>;
+  recordSpokenReply(agentId: string, text: string): Promise<void>;
   interruptAgentIfRunning(agentId: string): Promise<void>;
   hasActiveAgentRun(agentId: string | null): boolean;
 }
@@ -1097,6 +1098,10 @@ export class VoiceSession {
       const abortSignal = signal
         ? AbortSignal.any([signal, this.abortController.signal])
         : this.abortController.signal;
+      abortSignal.throwIfAborted();
+
+      // Keep the assistant's reply even if playback is interrupted.
+      await this.host.recordSpokenReply(agentId, text);
       await this.ttsManager.generateAndWaitForPlayback(
         text,
         (msg) => this.emit(msg),
