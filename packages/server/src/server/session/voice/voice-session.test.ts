@@ -60,14 +60,17 @@ class FakeVoiceSttSession extends EventEmitter implements StreamingTranscription
 interface FakeVoiceHost extends VoiceSessionHost {
   readonly emitted: SessionOutboundMessage[];
   readonly spokenInput: Array<{ agentId: string; text: string }>;
+  readonly spokenReplies: Array<{ agentId: string; text: string }>;
 }
 
 function createFakeHost(): FakeVoiceHost {
   const emitted: SessionOutboundMessage[] = [];
   const spokenInput: Array<{ agentId: string; text: string }> = [];
+  const spokenReplies: FakeVoiceHost["spokenReplies"] = [];
   return {
     emitted,
     spokenInput,
+    spokenReplies,
     emit: (msg) => {
       emitted.push(msg);
     },
@@ -76,6 +79,9 @@ function createFakeHost(): FakeVoiceHost {
     reloadAgentSession: async (agentId) => ({ id: agentId }) as unknown as ManagedAgent,
     sendSpokenInput: async (agentId, text) => {
       spokenInput.push({ agentId, text });
+    },
+    recordSpokenReply: async (agentId, text) => {
+      spokenReplies.push({ agentId, text });
     },
     interruptAgentIfRunning: async () => {},
     hasActiveAgentRun: () => false,
@@ -152,6 +158,7 @@ describe("VoiceSession streaming transcription", () => {
     const playback = speak({ text: "A spoken response." });
     try {
       await waitForAudioOutput(host);
+      expect(host.spokenReplies).toEqual([{ agentId: VOICE_AGENT_ID, text: "A spoken response." }]);
       detector.emit("speech_started");
       await settle();
       expect(host.emitted).toContainEqual({
@@ -160,6 +167,7 @@ describe("VoiceSession streaming transcription", () => {
       });
       expect(interrupted).toEqual([VOICE_AGENT_ID]);
       await playback;
+      expect(host.spokenReplies).toHaveLength(1);
     } finally {
       await voiceSession.cleanup();
       await playback.catch(() => {});

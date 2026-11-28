@@ -1430,6 +1430,12 @@ export class Session {
               { spokenInput: true },
             );
           },
+          recordSpokenReply: async (agentId, text) => {
+            await this.agentManager.appendTimelineItem(agentId, {
+              type: "assistant_message",
+              text,
+            });
+          },
           interruptAgentIfRunning: (agentId) => this.interruptAgentIfRunning(agentId),
           hasActiveAgentRun: (agentId) => this.hasActiveAgentRun(agentId),
         },
