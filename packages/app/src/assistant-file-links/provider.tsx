@@ -28,6 +28,7 @@ export interface AssistantFileLinkResolverConfig {
   relativePathBase?: string;
   onOpenWorkspaceFile?: (target: InlinePathTarget, disposition: OpenFileDisposition) => void;
   onOpenExternalUrl?: (url: string) => void | Promise<void>;
+  onOpenBrowserUrl?: (url: string) => void;
   toast?: ToastApi | null;
 }
 
@@ -65,9 +66,19 @@ export function AssistantFileLinkResolverProvider({
   relativePathBase,
   onOpenWorkspaceFile,
   onOpenExternalUrl,
+  onOpenBrowserUrl,
   toast,
   children,
 }: AssistantFileLinkResolverProviderProps) {
+  const parent = useContext(AssistantFileLinkResolverContext)?.configRef.current;
+  const browserUrlOpener =
+    onOpenBrowserUrl ??
+    (serverId &&
+    workspaceRoot &&
+    parent?.serverId === serverId &&
+    parent?.workspaceRoot === workspaceRoot
+      ? parent?.onOpenBrowserUrl
+      : undefined);
   const [systemLink, showSystemLink] = useState<string | null>(null);
   const closeSystemLink = useCallback(() => showSystemLink(null), []);
   const configRef = useRef<AssistantFileLinkResolverConfig>({
@@ -77,6 +88,7 @@ export function AssistantFileLinkResolverProvider({
     relativePathBase,
     onOpenWorkspaceFile,
     onOpenExternalUrl,
+    onOpenBrowserUrl: browserUrlOpener,
     toast,
   });
   configRef.current = {
@@ -86,6 +98,7 @@ export function AssistantFileLinkResolverProvider({
     relativePathBase,
     onOpenWorkspaceFile,
     onOpenExternalUrl,
+    onOpenBrowserUrl: browserUrlOpener,
     toast,
   };
 

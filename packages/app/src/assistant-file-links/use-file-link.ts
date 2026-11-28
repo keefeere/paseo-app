@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import type { OpenFileDisposition } from "@/workspace/file-open";
+import { shouldRouteWorkspaceUrlToProxiedBrowser } from "@/desktop/browser/proxy";
 import { openExternalUrl, openSystemUrl } from "@/utils/open-external-url";
 import { parseExternalUrl } from "@getpaseo/protocol/external-url";
 import { formatFileLinkTooltipPath } from "./tooltip-path";
@@ -335,6 +336,14 @@ async function dispatchExternalUrl(input: {
     current.serverId !== input.capturedServerId ||
     current.workspaceRoot !== input.capturedWorkspaceRoot
   ) {
+    return;
+  }
+  if (
+    current.onOpenBrowserUrl &&
+    current.serverId &&
+    shouldRouteWorkspaceUrlToProxiedBrowser({ serverId: current.serverId, url: input.url })
+  ) {
+    current.onOpenBrowserUrl(input.url);
     return;
   }
   if (!isHttpUrl(input.url)) {

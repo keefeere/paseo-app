@@ -12,6 +12,12 @@ import type { DirectorySuggestionResult } from "./resolver";
 import { useFileLink } from "./use-file-link";
 import type { OpenFileDisposition } from "@/workspace/file-open";
 
+const { shouldRouteWorkspaceUrlToProxiedBrowser } = vi.hoisted(() => ({
+  shouldRouteWorkspaceUrlToProxiedBrowser: vi.fn(() => false),
+}));
+
+vi.mock("@/desktop/browser/proxy", () => ({ shouldRouteWorkspaceUrlToProxiedBrowser }));
+
 vi.mock("@/utils/open-external-url", () => ({
   openExternalUrl: vi.fn(async () => {}),
 }));
@@ -124,6 +130,38 @@ describe("useFileLink", () => {
   // once jsdom is torn down.
   afterEach(() => {
     cleanup();
+  });
+
+  it("routes remote loopback links through the outer workspace browser from a nested provider", async () => {
+    shouldRouteWorkspaceUrlToProxiedBrowser.mockReturnValueOnce(true);
+    const onOpenBrowserUrl = vi.fn();
+    const onOpenExternalUrl = vi.fn();
+    const queryClient = createQueryClient();
+    const { result } = renderHook(
+      () => useFileLink({ href: "http://localhost:3000", text: "localhost", markup: "link" }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={queryClient}>
+            <AssistantFileLinkResolverProvider
+              serverId="server-1"
+              workspaceRoot="/project"
+              onOpenBrowserUrl={onOpenBrowserUrl}
+            >
+              <AssistantFileLinkResolverProvider
+                serverId="server-1"
+                workspaceRoot="/project"
+                onOpenExternalUrl={onOpenExternalUrl}
+              >
+                {children}
+              </AssistantFileLinkResolverProvider>
+            </AssistantFileLinkResolverProvider>
+          </QueryClientProvider>
+        ),
+      },
+    );
+    act(() => result.current.onPress());
+    await waitFor(() => expect(onOpenBrowserUrl).toHaveBeenCalledWith("http://localhost:3000"));
+    expect(onOpenExternalUrl).not.toHaveBeenCalled();
   });
 
   it("delegates external links to the workspace opener", async () => {
