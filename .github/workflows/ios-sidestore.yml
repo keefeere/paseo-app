@@ -9,6 +9,11 @@ on:
       - packages/app/app.config.js
       - scripts/build-ios-sidestore.sh
   workflow_dispatch:
+    inputs:
+      build_number:
+        description: "Optional SideStore iOS build number"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -42,6 +47,8 @@ jobs:
           ONNXRUNTIME_NODE_INSTALL: skip
       - name: Build unsigned IPA
         run: bash scripts/build-ios-sidestore.sh
+        env:
+          PASEO_SIDESTORE_BUILD_NUMBER: ${{ inputs.build_number }}
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:

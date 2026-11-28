@@ -103,6 +103,14 @@ const variants = {
 
 const variant = variants[appVariant] ?? variants.production;
 const nativeReleaseVersion = getNativeReleaseVersion(pkg.version);
+const sidestoreBuildNumber = process.env.PASEO_SIDESTORE_BUILD_NUMBER;
+if (
+  appVariant === "sidestore" &&
+  sidestoreBuildNumber &&
+  (!/^[1-9]\d*$/.test(sidestoreBuildNumber) || !Number.isSafeInteger(Number(sidestoreBuildNumber)))
+) {
+  throw new Error("PASEO_SIDESTORE_BUILD_NUMBER must be a positive safe integer");
+}
 
 export default {
   expo: {
@@ -124,7 +132,10 @@ export default {
       ...(variant.googleServiceInfoPlist
         ? { googleServicesFile: variant.googleServiceInfoPlist }
         : {}),
-      buildNumber: nativeReleaseVersion.iosBuildNumber,
+      buildNumber:
+        appVariant === "sidestore" && sidestoreBuildNumber
+          ? sidestoreBuildNumber
+          : nativeReleaseVersion.iosBuildNumber,
     },
     android: {
       adaptiveIcon: {

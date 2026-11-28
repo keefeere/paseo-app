@@ -114,6 +114,47 @@ it("keeps the SideStore fork separate from the App Store app", () => {
   expect(exp.ios.googleServicesFile).toBeUndefined();
 }, 30_000);
 
+it("allows a SideStore-only build number without changing the app version", () => {
+  const output = execFileSync(
+    process.execPath,
+    [require.resolve("expo/bin/cli"), "config", "--json"],
+    {
+      cwd: __dirname,
+      env: { ...process.env, APP_VARIANT: "sidestore", PASEO_SIDESTORE_BUILD_NUMBER: "17006000" },
+      encoding: "utf8",
+    },
+  );
+  const exp = JSON.parse(output);
+  const nativeVersion = require("./native-release-version").getNativeReleaseVersion(
+    require("./package.json").version,
+  );
+  expect(exp.version).toBe(nativeVersion.appVersion);
+  expect(exp.ios.buildNumber).toBe("17006000");
+  const production = JSON.parse(
+    execFileSync(process.execPath, [require.resolve("expo/bin/cli"), "config", "--json"], {
+      cwd: __dirname,
+      env: { ...process.env, APP_VARIANT: "production", PASEO_SIDESTORE_BUILD_NUMBER: "17006000" },
+      encoding: "utf8",
+    }),
+  );
+  expect(production.ios.buildNumber).toBe(nativeVersion.iosBuildNumber);
+}, 30_000);
+
+it("rejects invalid SideStore build numbers", () => {
+  expect(() =>
+    execFileSync(process.execPath, [require.resolve("expo/bin/cli"), "config", "--json"], {
+      cwd: __dirname,
+      env: {
+        ...process.env,
+        APP_VARIANT: "sidestore",
+        PASEO_SIDESTORE_BUILD_NUMBER: "not-a-number",
+      },
+      encoding: "utf8",
+      stdio: "pipe",
+    }),
+  ).toThrow(/PASEO_SIDESTORE_BUILD_NUMBER must be a positive safe integer/);
+}, 30_000);
+
 // Scene startup is the integration boundary for the iOS keyboard window.
 describe("hardware keyboard scene integration", () => {
   it("installs observation after Expo creates the scene window and is idempotent", () => {
