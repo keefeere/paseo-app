@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo, useState, type ComponentProps } from "react";
 import { EnrichedMarkdownText, type LinkPressEvent } from "react-native-enriched-markdown";
 import { withUnistyles } from "react-native-unistyles";
 import {
@@ -56,6 +56,7 @@ export interface MarkdownRendererProps extends MarkdownImageContext {
   selectable?: boolean;
   streaming?: boolean;
   onLinkPress?: (url: string) => unknown;
+  contextMenuItems?: ComponentProps<typeof EnrichedMarkdownText>["contextMenuItems"];
   agentCommands?: boolean;
   /**
    * Author-controlled Markdown from outside this host, such as a plugin README: only its https
@@ -96,6 +97,7 @@ const MarkdownPart = memo(function MarkdownPart({
   selectable = true,
   streaming = false,
   onLinkPress,
+  contextMenuItems,
   agentCommands: _agentCommands,
   external = false,
   commandHints = null,
@@ -182,6 +184,7 @@ const MarkdownPart = memo(function MarkdownPart({
               uniProps={pickMarkdownStyle(compact, muted)}
               flavor="github"
               selectable={selectable}
+              contextMenuItems={selectable ? contextMenuItems : undefined}
               md4cFlags={external ? EXTERNAL_MD4C_FLAGS : MD4C_FLAGS}
               linkRecognition={linkRecognition}
               enableTaskListItemToggle={false}

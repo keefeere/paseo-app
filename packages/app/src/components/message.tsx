@@ -11,6 +11,8 @@ import {
   AttachmentThumbnail,
 } from "@/components/attachment-pill";
 import { MarkdownRenderer } from "@/components/markdown/renderer";
+import { appendMarkdownQuote } from "@/components/markdown/quote-selection";
+import { agentComposer } from "@/composer/agent-composer";
 import { CodeBlockActionsProvider } from "@/plugins/code-block-actions";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import {
@@ -22,7 +24,7 @@ import {
 import { TaskListRow } from "@/components/task-list-row";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useIsCompactFormFactor } from "@/constants/layout";
-import { isNative, isWeb } from "@/constants/platform";
+import { isIOS, isNative, isWeb } from "@/constants/platform";
 import { useRevealedText, type MarkdownPhase } from "@/hooks/use-revealed-text";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 import { inlineUnistylesStyle } from "@/styles/unistyles-inline-style";
@@ -1357,6 +1359,30 @@ export const AssistantMessage = memo(function AssistantMessage({
     [occurrenceKey, revealedMessage.length],
   );
 
+  const quoteSelection = useStableEvent(({ text }: { text: string }) => {
+    if (!serverId || !agentId) return;
+    const composer = agentComposer(serverId, agentId);
+    const prompt = appendMarkdownQuote(composer.getState().prompt, text);
+    if (prompt === null) return;
+    composer.setPrompt(prompt);
+    void composer.focus({ selection: { start: prompt.length, end: prompt.length } }).catch(() => {
+      // The quote is already in the draft if the composer cannot take focus.
+    });
+  });
+  const contextMenuItems = useMemo(
+    () =>
+      isIOS && serverId && agentId
+        ? [
+            {
+              text: t("agentStream.quoteSelection"),
+              icon: "quote.opening",
+              onPress: quoteSelection,
+            },
+          ]
+        : undefined,
+    [agentId, quoteSelection, serverId, t],
+  );
+
   const measureMessage = useStableEvent((event: import("react-native").LayoutChangeEvent) => {
     setAssistantMessageHeight({ markdown: revealedMessage, ...event.nativeEvent.layout });
   });
@@ -1378,6 +1404,7 @@ export const AssistantMessage = memo(function AssistantMessage({
       >
         <MarkdownRenderer
           text={revealedMessage}
+          contextMenuItems={contextMenuItems}
           agentCommands
           streaming={phase !== "complete" || revealedMessage.length < renderedMessage.text.length}
           client={client}

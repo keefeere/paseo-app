@@ -285,6 +285,7 @@ export const uk = {
     empty: "Почніть розмову з цим агентом...",
     scrollToBottom: "Прокрутити донизу",
     historyLoadFailed: "Не вдалося завантажити історію агента",
+    quoteSelection: "Цитувати",
     messageCapped: "Це повідомлення обрізано (байтів: {{bytes}}).",
     permission: {
       rejectedPlan: "План відхилено",
