@@ -344,6 +344,17 @@ describe("shouldRenderProjectChildren", () => {
     expect(shouldRenderProjectChildren({ rowModel, collapsed: true })).toBe(false);
   });
 
+  it("renders children for a project with a pinned-away workspace (not flattened)", () => {
+    const rowModel = buildSidebarProjectRowModel({
+      project: project({ workspaces: [workspace({ workspaceId: "ws-unpinned" })] }),
+      collapsed: false,
+      flattenSingleWorkspaceProjects: true,
+      totalWorkspaceCount: 2,
+    });
+    expect(rowModel.kind).toBe("project_section");
+    expect(shouldRenderProjectChildren({ rowModel, collapsed: false })).toBe(true);
+  });
+
   it("shows children for an expanded unflattened project", () => {
     const rowModel = buildSidebarProjectRowModel({
       project: project({ workspaces: [workspace({ workspaceId: "ws-only" })] }),
