@@ -2544,6 +2544,16 @@ export const ko: TranslationResources = {
         },
         empty: "설치된 플러그인이 여기에 표시되어 개별적으로 음소거할 수 있습니다",
       },
+      pushRegistration: {
+        title: "푸시 알림 등록",
+        idle: "등록 상태를 확인하려면 호스트에 연결하세요.",
+        checking: "{{stage}} 확인 중…",
+        failed: "{{stage}} 단계에서 등록이 중단되었습니다.",
+        permissionsOff: "iOS 설정에서 알림을 허용하세요.",
+        entitlementRejected: "iOS가 이 앱의 푸시 권한 항목(aps-environment)을 거부했습니다.",
+        waitingHost: "호스트에 등록하기를 기다리는 중입니다.",
+        hostRequested: "등록을 시도했습니다. 호스트가 요청을 받았는지는 확인되지 않았습니다.",
+      },
       legacyHostTitle: "푸시 설정을 위해 호스트 업데이트 필요",
       legacyHostHint: "이 기기의 맞춤 푸시 알림 설정을 동기화하려면 연결된 호스트를 업데이트하세요",
       desktop: {

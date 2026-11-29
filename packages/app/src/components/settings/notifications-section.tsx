@@ -1,7 +1,7 @@
 import { AppearanceText as Text } from "@/appearance/text";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { normalizeNotificationPreferences } from "@getpaseo/protocol/notification-preferences";
 import { SettingsSection } from "@/components/settings/headings/settings-section";
@@ -19,6 +19,7 @@ import { DesktopNotificationsSection } from "@/desktop/components/desktop-notifi
 import { useAppSettings } from "@/hooks/use-settings";
 import { useConfiguredPluginsAcrossHosts } from "@/plugins/plugin-list";
 import { useInstalledPlugins } from "@/plugins/registry";
+import { usePushRegistrationStatus } from "@/push-notifications/registration-status";
 import { useHosts } from "@/runtime/host-runtime";
 import { useSessionStore } from "@/stores/session-store";
 import { settingsStyles } from "@/styles/settings";
@@ -114,6 +115,58 @@ function PluginSwitchRow({
         testID={`notifications-plugin-switch-${pluginId}`}
       />
     </View>
+  );
+}
+
+function IosPushRegistrationStatus({
+  hosts,
+  enabled,
+}: {
+  hosts: ReturnType<typeof useHosts>;
+  enabled: boolean;
+}) {
+  const { t } = useTranslation();
+  const statuses = usePushRegistrationStatus();
+  return (
+    <SettingsSection
+      title={t("settings.notifications.pushRegistration.title")}
+      testID="notifications-push-registration-section"
+    >
+      <View style={settingsStyles.card}>
+        {!enabled || hosts.length === 0 ? (
+          <View style={settingsStyles.row}>
+            <View style={settingsStyles.rowContent}>
+              <Text style={settingsStyles.rowHint}>
+                {enabled
+                  ? t("settings.notifications.pushRegistration.idle")
+                  : t("settings.notifications.enabled.pausedDescription")}
+              </Text>
+            </View>
+          </View>
+        ) : (
+          hosts.map((host, index) => {
+            const status = statuses.get(host.serverId)?.status ?? { kind: "idle" };
+            const detail =
+              "stage" in status
+                ? t(`settings.notifications.pushRegistration.${status.kind}`, {
+                    stage: status.stage,
+                  })
+                : t(`settings.notifications.pushRegistration.${status.kind}`);
+            return (
+              <View
+                key={host.serverId}
+                style={[settingsStyles.row, index > 0 ? settingsStyles.rowBorder : null]}
+              >
+                <View style={settingsStyles.rowContent}>
+                  <Text style={settingsStyles.rowTitle}>{host.label}</Text>
+                  <Text style={settingsStyles.rowHint}>{detail}</Text>
+                </View>
+              </View>
+            );
+          })
+        )}
+      </View>
+    </SettingsSection>
   );
 }
 
@@ -232,6 +285,10 @@ export function NotificationsSection() {
           />
         ) : null}
       </SettingsSection>
+
+      {Platform.OS === "ios" ? (
+        <IosPushRegistrationStatus hosts={hosts} enabled={preferences.enabled} />
+      ) : null}
 
       <SettingsSection
         title={t("settings.notifications.events.title")}

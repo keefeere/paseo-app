@@ -2568,6 +2568,16 @@ export const ar: TranslationResources = {
         },
         empty: "تظهر الإضافات المثبتة هنا لكتمها بشكل فردي",
       },
+      pushRegistration: {
+        title: "تسجيل الإشعارات الفورية",
+        idle: "اتصل بمضيف للتحقق من التسجيل.",
+        checking: "جارٍ التحقق: {{stage}}…",
+        failed: "توقف التسجيل عند مرحلة {{stage}}.",
+        permissionsOff: "اسمح بالإشعارات في إعدادات iOS.",
+        entitlementRejected: "رفض iOS صلاحية الإشعارات الفورية لهذا التطبيق (aps-environment).",
+        waitingHost: "بانتظار التسجيل لدى المضيف.",
+        hostRequested: "جرت محاولة التسجيل. لم يُؤكَّد استلام المضيف للطلب.",
+      },
       legacyHostTitle: "حدّث المضيف لتفضيلات الإشعارات الفورية",
       legacyHostHint: "حدّث المضيفين المتصلين لمزامنة تفضيلات الإشعارات المخصصة من هذا الجهاز",
       desktop: {

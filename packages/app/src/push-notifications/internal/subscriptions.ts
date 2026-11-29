@@ -12,11 +12,15 @@ import {
   type AppSettings,
   type SettingsDeps,
 } from "@/hooks/use-settings/storage";
+import type { PushRegistrationStatus, ReportPushRegistrationStatus } from "../registration-status";
 import type { RevokePushNotificationsInput, StartPushNotificationsInput } from "./types";
 
-async function defaultResolveToken(serverId: string): Promise<string | null> {
+async function defaultResolveToken(
+  serverId: string,
+  report: ReportPushRegistrationStatus,
+): Promise<string | null> {
   const { resolveExpoPushToken } = await import("./expo-token");
-  return resolveExpoPushToken(serverId);
+  return resolveExpoPushToken(serverId, report);
 }
 
 async function loadInitialAppSettings(settingsDeps?: SettingsDeps): Promise<AppSettings> {
@@ -38,6 +42,7 @@ function readCachedPreferences(queryClient: QueryClient): NotificationPreference
 export function startSubscription(input: StartPushNotificationsInput): () => void {
   let stopped = false;
   let token: string | null = null;
+  let resolvingToken = false;
   let lastRegisteredSignature: string | null = null;
   const queryClient = input.queryClient ?? appQueryClient;
   const resolveToken = input.resolveToken ?? defaultResolveToken;
@@ -46,8 +51,14 @@ export function startSubscription(input: StartPushNotificationsInput): () => voi
   let preferences: NotificationPreferences = initialCached ?? DEFAULT_NOTIFICATION_PREFERENCES;
   let preferencesReady = initialCached !== null;
 
+  const report = (status: PushRegistrationStatus) => {
+    if (!stopped) input.onRegistrationStatus?.(status);
+  };
+
   const register = (force = false) => {
-    if (stopped || !token || !preferencesReady || !input.client.isConnected) {
+    if (stopped || !token) return;
+    if (!preferencesReady || !input.client.isConnected) {
+      report({ kind: "waitingHost" });
       return;
     }
     // COMPAT(pushNotificationPreferences): added in v0.18.0, remove gate after 2027-06-01.
@@ -59,12 +70,42 @@ export function startSubscription(input: StartPushNotificationsInput): () => voi
     if (!force && signature === lastRegisteredSignature) {
       return;
     }
-    lastRegisteredSignature = signature;
-    if (supportsPreferences) {
-      input.client.registerPushToken(token, preferences);
-    } else {
-      input.client.registerPushToken(token);
+    try {
+      if (supportsPreferences) {
+        input.client.registerPushToken(token, preferences);
+      } else {
+        input.client.registerPushToken(token);
+      }
+      lastRegisteredSignature = signature;
+      // This client call can suppress transport errors and has no server acknowledgement.
+      report({ kind: "hostRequested" });
+    } catch {
+      report({ kind: "failed", stage: "Paseo" });
+      console.warn("[PushNotifications] Could not send registration to host");
     }
+  };
+
+  const ensureToken = () => {
+    if (stopped || token || resolvingToken) {
+      return;
+    }
+    resolvingToken = true;
+    void resolveToken(input.serverId, report).then(
+      (resolved) => {
+        resolvingToken = false;
+        if (stopped) return undefined;
+        token = resolved;
+        register();
+        return undefined;
+      },
+      () => {
+        resolvingToken = false;
+        if (!stopped) {
+          report({ kind: "failed", stage: "Paseo" });
+          console.warn("[PushNotifications] Token lookup failed");
+        }
+      },
+    );
   };
 
   if (!preferencesReady) {
@@ -85,22 +126,21 @@ export function startSubscription(input: StartPushNotificationsInput): () => voi
       });
   }
 
-  void resolveToken(input.serverId)
-    .then((resolved) => {
-      if (stopped) return undefined;
-      token = resolved;
-      register();
-      return undefined;
-    })
-    .catch((error) => console.warn("[PushNotifications] Failed to register push token", error));
+  ensureToken();
 
   const unsubscribeConnection = input.client.subscribeConnectionStatus((state) => {
+    lastRegisteredSignature = null;
     if (state.status === "connected") {
-      lastRegisteredSignature = null;
+      ensureToken();
       register(true);
-    } else {
-      lastRegisteredSignature = null;
+    } else if (token) {
+      report({ kind: "waitingHost" });
     }
+  });
+
+  const unsubscribeForeground = input.subscribeForeground?.(() => {
+    ensureToken();
+    register();
   });
 
   const unsubscribeStatus =
@@ -126,6 +166,7 @@ export function startSubscription(input: StartPushNotificationsInput): () => voi
   return () => {
     stopped = true;
     unsubscribeConnection();
+    unsubscribeForeground?.();
     unsubscribeStatus();
     unsubscribeQueryCache();
   };
@@ -141,8 +182,8 @@ export async function revokeSubscription(input: RevokePushNotificationsInput): P
   ) {
     try {
       await input.client.unregisterPushToken(token);
-    } catch (error) {
-      console.warn("[PushNotifications] Failed to revoke push token", error);
+    } catch {
+      console.warn("[PushNotifications] Failed to revoke push token");
     }
   }
   await removeCachedExpoPushToken(input.serverId);

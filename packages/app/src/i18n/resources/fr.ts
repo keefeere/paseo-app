@@ -2592,6 +2592,17 @@ export const fr: TranslationResources = {
         empty:
           "Les plugins installés apparaissent ici pour les mettre en sourdine individuellement",
       },
+      pushRegistration: {
+        title: "Enregistrement des notifications push",
+        idle: "Connectez-vous à un hôte pour vérifier l’enregistrement.",
+        checking: "Vérification de {{stage}}…",
+        failed: "L’enregistrement s’est arrêté à l’étape {{stage}}.",
+        permissionsOff: "Autorisez les notifications dans les réglages iOS.",
+        entitlementRejected:
+          "iOS a rejeté le droit de signature de cette app pour les notifications push (aps-environment).",
+        waitingHost: "En attente d’enregistrement auprès de l’hôte.",
+        hostRequested: "Tentative d’enregistrement. La réception par l’hôte n’est pas confirmée.",
+      },
       legacyHostTitle: "Mettez à jour l’hôte pour les préférences push",
       legacyHostHint:
         "Mettez à jour les hôtes connectés pour synchroniser les préférences de notifications push de cet appareil",

@@ -2576,6 +2576,17 @@ export const ptBR: TranslationResources = {
         empty:
           "Os plugins instalados aparecem aqui para que você possa silenciá-los individualmente",
       },
+      pushRegistration: {
+        title: "Registro de notificações push",
+        idle: "Conecte-se a um host para verificar o registro.",
+        checking: "Verificando {{stage}}…",
+        failed: "O registro parou na etapa {{stage}}.",
+        permissionsOff: "Permita as notificações nos ajustes do iOS.",
+        entitlementRejected:
+          "O iOS rejeitou o direito de assinatura para push deste app (aps-environment).",
+        waitingHost: "Aguardando o registro no host.",
+        hostRequested: "Tentativa de registro. O recebimento pelo host não foi confirmado.",
+      },
       legacyHostTitle: "Atualize o host para preferências de push",
       legacyHostHint:
         "Atualize os hosts conectados para sincronizar as preferências de notificações push deste dispositivo",

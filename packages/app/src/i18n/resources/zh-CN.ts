@@ -2507,6 +2507,16 @@ export const zhCN: TranslationResources = {
         },
         empty: "已安装的插件会显示在这里，方便你单独静音",
       },
+      pushRegistration: {
+        title: "推送注册",
+        idle: "请连接主机以检查注册状态。",
+        checking: "正在检查 {{stage}}…",
+        failed: "注册在 {{stage}} 阶段停止。",
+        permissionsOff: "请在 iOS 设置中允许通知。",
+        entitlementRejected: "iOS 拒绝了此应用的推送签名权限（aps-environment）。",
+        waitingHost: "正在等待向主机注册。",
+        hostRequested: "已尝试注册，尚未确认主机收到请求。",
+      },
       legacyHostTitle: "更新主机以同步推送偏好",
       legacyHostHint: "更新已连接的主机，以同步此设备上的自定义推送通知偏好设置",
       desktop: {

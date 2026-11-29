@@ -2,6 +2,7 @@ import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { SessionOutboundMessage } from "@getpaseo/protocol/messages";
 import type { QueryClient } from "@tanstack/react-query";
 import type { SettingsDeps } from "@/hooks/use-settings/storage";
+import type { ReportPushRegistrationStatus } from "../registration-status";
 
 export type PushNotificationClient = Pick<
   DaemonClient,
@@ -19,7 +20,9 @@ export interface StartPushNotificationsInput {
   serverId: string;
   queryClient?: QueryClient;
   settingsDeps?: SettingsDeps;
-  resolveToken?: (serverId: string) => Promise<string | null>;
+  resolveToken?: (serverId: string, report: ReportPushRegistrationStatus) => Promise<string | null>;
+  onRegistrationStatus?: ReportPushRegistrationStatus;
+  subscribeForeground?: (listener: () => void) => () => void;
 }
 
 export interface RevokePushNotificationsInput {

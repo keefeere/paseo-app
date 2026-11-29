@@ -25,6 +25,27 @@ so the daemon filters Expo pushes per token, while desktop and web clients filte
 in-app OS notifications locally before calling `sendOsNotification`. Notification
 generation and presence remain daemon concerns.
 
+## Mobile push registration
+
+A system notification permission and a daemon subscription are separate. On iOS,
+Paseo first asks APNs for a device token, exchanges it with Expo, then registers
+with the connected daemon. A zero active subscription count explains why the
+host skipped delivery; it does not identify which registration step failed.
+On iOS, open **Settings → Notifications → Push registration** and read the
+status for the connected host. Ask for the status text, not a log export. A
+registration request on this screen does not confirm that the host received it:
+the current request has no acknowledgement. Check `Registered push token` on the
+host before diagnosing delivery. The screen shows only fixed status labels,
+and the diagnostic state stays in memory. Do not collect raw Expo errors: they
+may contain response bodies. Pausing notifications hides the live status but
+still syncs the pause to hosts that support mobile push preferences.
+
+For a sideloaded iOS build, check the effective `aps-environment` entitlement
+of the re-signed app. Inspecting the unsigned IPA cannot establish it. A pending
+APNs request alone does not establish a signing failure. A native rejection that
+names `aps-environment` points to signing, before the Expo exchange. Enabling
+`remote-notification` background mode does not grant the push entitlement.
+
 ## Native delivery
 
 Keep the router instance at module scope. Android's `singleTask` Activity can

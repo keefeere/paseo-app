@@ -2610,6 +2610,16 @@ export const en = {
         },
         empty: "Installed plugins appear here so you can mute them individually",
       },
+      pushRegistration: {
+        title: "Push registration",
+        idle: "Connect to a host to check registration.",
+        checking: "Checking {{stage}}…",
+        failed: "Registration stopped at {{stage}}.",
+        permissionsOff: "Allow notifications in iOS Settings.",
+        entitlementRejected: "iOS rejected this app’s push entitlement (aps-environment).",
+        waitingHost: "Waiting to register with the host.",
+        hostRequested: "Registration attempted. Host receipt is unverified.",
+      },
       legacyHostTitle: "Update host for push preferences",
       legacyHostHint:
         "Update connected hosts to sync custom push notification preferences from this device",

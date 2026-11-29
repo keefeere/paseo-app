@@ -2557,6 +2557,17 @@ export const ja: TranslationResources = {
         },
         empty: "インストールされたプラグインがここに表示され、個別にミュートできます",
       },
+      pushRegistration: {
+        title: "プッシュ通知の登録",
+        idle: "登録状況を確認するにはホストに接続してください。",
+        checking: "{{stage}} を確認中…",
+        failed: "{{stage}} の段階で登録が止まりました。",
+        permissionsOff: "iOS の設定で通知を許可してください。",
+        entitlementRejected:
+          "iOS がこのアプリのプッシュ通知エンタイトルメント (aps-environment) を拒否しました。",
+        waitingHost: "ホストへの登録を待っています。",
+        hostRequested: "登録を試みました。ホストが要求を受信したかは確認できていません。",
+      },
       legacyHostTitle: "プッシュ通知設定にはホストの更新が必要です",
       legacyHostHint:
         "このデバイスのカスタムプッシュ通知設定を同期するには、接続中のホストを更新してください",

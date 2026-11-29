@@ -4,8 +4,10 @@ import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { z } from "zod";
 import { readValidatedString } from "@/storage/validated-storage";
+import type { ReportPushRegistrationStatus } from "../registration-status";
 
 const STORAGE_PREFIX = "@paseo:expo-push-token:";
+const APNS_PENDING_LOG_MS = 15_000;
 const ExpoPushTokenSchema = z.string().trim().min(1);
 
 function storageKey(serverId: string): string {
@@ -35,30 +37,81 @@ export async function removeCachedExpoPushToken(serverId: string): Promise<void>
   await AsyncStorage.removeItem(storageKey(serverId));
 }
 
-export async function resolveExpoPushToken(serverId: string): Promise<string | null> {
+async function fetchApnsToken() {
+  // iOS can leave the OS registration pending while APNs is unreachable. Report it
+  // without cancelling or starting another native registration.
+  const timeout = setTimeout(() => {
+    console.warn("[PushNotifications] APNs device registration still pending");
+  }, APNS_PENDING_LOG_MS);
+  try {
+    return await Notifications.getDevicePushTokenAsync();
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function resolveExpoPushToken(
+  serverId: string,
+  report: ReportPushRegistrationStatus,
+): Promise<string | null> {
   const key = storageKey(serverId);
-  const cached = await readValidatedString(AsyncStorage, key, ExpoPushTokenSchema);
-  if (!(await ensurePushPermission())) {
-    await AsyncStorage.removeItem(key);
+  let stage: "iOS" | "APNs" | "Expo" | "Paseo" = "Paseo";
+  try {
+    const cached = await readValidatedString(AsyncStorage, key, ExpoPushTokenSchema);
+    const isIos = Platform.OS === "ios";
+    if (isIos) {
+      stage = "iOS";
+      report({ kind: "checking", stage });
+    }
+    if (!(await ensurePushPermission())) {
+      report({ kind: "permissionsOff" });
+      console.info("[PushNotifications] OS notification permission not granted");
+      stage = "Paseo";
+      await AsyncStorage.removeItem(key);
+      return null;
+    }
+
+    if (Platform.OS === "android") {
+      await Notifications.setNotificationChannelAsync("default", {
+        name: "default",
+        importance: Notifications.AndroidImportance.DEFAULT,
+      });
+    }
+
+    const projectId = getExpoProjectId();
+    if (!projectId) {
+      report({ kind: "failed", stage: "Expo" });
+      console.warn("[PushNotifications] Missing EAS projectId; cannot fetch Expo push token");
+      return cached;
+    }
+
+    const options: Notifications.ExpoPushTokenOptions = { projectId };
+    if (isIos) {
+      stage = "APNs";
+      report({ kind: "checking", stage });
+      options.devicePushToken = await fetchApnsToken();
+    }
+    stage = "Expo";
+    report({ kind: "checking", stage });
+    const result = await Notifications.getExpoPushTokenAsync(options);
+    const token = result.data.trim();
+    if (!token) {
+      report({ kind: "failed", stage });
+      console.warn("[PushNotifications] Expo returned an empty token");
+      return cached;
+    }
+    stage = "Paseo";
+    await AsyncStorage.setItem(key, token);
+    return token;
+  } catch (error) {
+    // Expo errors can contain the HTTP response body. Log fixed labels only.
+    if (stage === "APNs" && error instanceof Error && /aps-environment/i.test(error.message)) {
+      report({ kind: "entitlementRejected" });
+      console.warn("[PushNotifications] iOS rejected the app's aps-environment entitlement");
+    } else {
+      report({ kind: "failed", stage });
+      console.warn("[PushNotifications] Token lookup failed at", stage);
+    }
     return null;
   }
-
-  if (Platform.OS === "android") {
-    await Notifications.setNotificationChannelAsync("default", {
-      name: "default",
-      importance: Notifications.AndroidImportance.DEFAULT,
-    });
-  }
-
-  const projectId = getExpoProjectId();
-  if (!projectId) {
-    console.warn("[PushNotifications] Missing EAS projectId; cannot fetch Expo push token");
-    return cached;
-  }
-
-  const result = await Notifications.getExpoPushTokenAsync({ projectId });
-  const token = result.data.trim();
-  if (!token) return cached;
-  await AsyncStorage.setItem(key, token);
-  return token;
 }
