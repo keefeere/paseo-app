@@ -25,7 +25,8 @@ import type { HostBadgeModel } from "@/hosts/appearance";
 import { isWeb as platformIsWeb, isNative as platformIsNative } from "@/constants/platform";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { StyleSheet } from "react-native-unistyles";
-import { density, densityIconBox, densityIconProps } from "@/styles/density";
+import { densityIconBox, densityIconProps } from "@/styles/density";
+import { bySizing } from "@/components/ui/control-geometry";
 import type { SidebarSurfaceBackdrop } from "@/styles/surface-backdrop";
 import { withUnistyles } from "react-native-unistyles";
 import {
@@ -1206,7 +1207,10 @@ const styles = StyleSheet.create((theme) => ({
   },
   statusWorkspaceListContainer: {},
   statusGroupRow: {
-    minHeight: { xs: density.rowHeight.xs, md: theme.sidebarRow.minHeight },
+    minHeight: bySizing({
+      touch: theme.sidebarRow.touchMinHeight,
+      pointer: theme.sidebarRow.minHeight,
+    }),
     paddingVertical: theme.sidebarSpacing[2],
     paddingHorizontal: theme.spacing[2],
     borderRadius: theme.borderRadius.lg,
@@ -1256,7 +1260,10 @@ const styles = StyleSheet.create((theme) => ({
     position: "relative",
   },
   workspaceRow: {
-    minHeight: { xs: density.rowHeight.xs, md: theme.sidebarRow.minHeight },
+    minHeight: bySizing({
+      touch: theme.sidebarRow.touchMinHeight,
+      pointer: theme.sidebarRow.minHeight,
+    }),
     marginBottom: theme.sidebarSpacing[0.5],
     paddingVertical: theme.sidebarSpacing[2],
     paddingLeft: theme.spacing[2],

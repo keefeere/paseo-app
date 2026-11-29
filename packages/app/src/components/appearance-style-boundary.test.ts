@@ -13,7 +13,14 @@ describe("appearanceStyleBoundaryKey", () => {
       { ...darkTheme, sidebarSpacing: { ...darkTheme.sidebarSpacing, 4: 0 } },
       {
         ...darkTheme,
-        sidebarRow: { minHeight: 18, controlHeight: 18, lineHeight: 18, tightHeight: 16 },
+        sidebarRow: {
+          minHeight: 18,
+          controlHeight: 18,
+          lineHeight: 18,
+          tightHeight: 16,
+          touchMinHeight: 44,
+          touchTightHeight: 44,
+        },
       },
     ]) {
       expect(appearanceStyleBoundaryKey(changed)).not.toBe(appearanceStyleBoundaryKey(darkTheme));

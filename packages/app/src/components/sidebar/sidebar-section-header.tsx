@@ -4,9 +4,9 @@ import { ChevronDown, ChevronRight } from "lucide-react-native";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { DensityIcon } from "@/components/ui/density-icon";
+import { bySizing } from "@/components/ui/control-geometry";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { isNative } from "@/constants/platform";
-import { density } from "@/styles/density";
 
 /** A sidebar section label such as "Pinned" or "Workspaces". A section with `onToggle`
  * collapses from its title; children sit at the trailing edge as its actions. */
@@ -82,7 +82,10 @@ function CollapsibleTitle({
 
 const styles = StyleSheet.create((theme) => ({
   header: {
-    minHeight: density.rowHeight,
+    minHeight: bySizing({
+      touch: theme.sidebarRow.touchMinHeight,
+      pointer: theme.sidebarRow.minHeight,
+    }),
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

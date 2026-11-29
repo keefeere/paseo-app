@@ -32,7 +32,7 @@ import {
   type ActiveWorkspaceSelection,
 } from "@/stores/navigation-active-workspace-store";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import { density, densityIconBox, densityIconProps } from "@/styles/density";
+import { densityIconBox, densityIconProps } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
 import type { SidebarSurfaceBackdrop } from "@/styles/surface-backdrop";
 import { getSidebarRowBackdrop } from "@/components/sidebar/sidebar-row-backdrop";
@@ -2657,7 +2657,10 @@ const styles = StyleSheet.create((theme) => ({
   // the step in reads as belonging to that project. Padding rather than margin, so the hover and
   // pressed fills stay the same box as every other row in the sidebar.
   newWorkspaceGhostRow: {
-    minHeight: { xs: density.rowHeight.xs, md: theme.sidebarRow.minHeight },
+    minHeight: bySizing({
+      touch: theme.sidebarRow.touchMinHeight,
+      pointer: theme.sidebarRow.minHeight,
+    }),
     marginBottom: theme.sidebarSpacing[0.5],
     paddingVertical: theme.sidebarSpacing[2],
     paddingLeft: theme.spacing[4],
@@ -2697,7 +2700,10 @@ const styles = StyleSheet.create((theme) => ({
   },
   projectRow: {
     position: "relative",
-    minHeight: { xs: density.rowHeight.xs, md: theme.sidebarRow.minHeight },
+    minHeight: bySizing({
+      touch: theme.sidebarRow.touchMinHeight,
+      pointer: theme.sidebarRow.minHeight,
+    }),
     paddingVertical: theme.sidebarSpacing[2],
     paddingHorizontal: theme.spacing[2],
     borderRadius: theme.borderRadius.lg,
@@ -2821,7 +2827,10 @@ const styles = StyleSheet.create((theme) => ({
     right: theme.spacing[2],
   },
   workspaceRow: {
-    minHeight: { xs: density.rowHeight.xs, md: theme.sidebarRow.minHeight },
+    minHeight: bySizing({
+      touch: theme.sidebarRow.touchMinHeight,
+      pointer: theme.sidebarRow.minHeight,
+    }),
     marginBottom: theme.sidebarSpacing[0.5],
     paddingVertical: theme.sidebarSpacing[2],
     paddingLeft: theme.spacing[2],

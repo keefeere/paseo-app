@@ -7,7 +7,8 @@ import { StyleSheet } from "react-native-unistyles";
 import { isWeb } from "@/constants/platform";
 import { sidebarWorkspaceRowStyles } from "@/components/sidebar/sidebar-workspace-row-content";
 import { DensityIcon } from "@/components/ui/density-icon";
-import { density, densityIconBox } from "@/styles/density";
+import { densityIconBox } from "@/styles/density";
+import { bySizing } from "@/components/ui/control-geometry";
 
 /**
  * The row that ends a truncated group. It is a workspace row that happens to say "Show more", so
@@ -73,7 +74,10 @@ export function SidebarGroupToggleRow({
 const styles = StyleSheet.create((theme) => ({
   // Kept in step with `workspaceRow` in sidebar-workspace-list.tsx and sidebar-status-list.tsx.
   row: {
-    minHeight: { xs: density.rowHeight.xs, md: theme.sidebarRow.minHeight },
+    minHeight: bySizing({
+      touch: theme.sidebarRow.touchMinHeight,
+      pointer: theme.sidebarRow.minHeight,
+    }),
     marginBottom: theme.sidebarSpacing[0.5],
     paddingVertical: theme.sidebarSpacing[2],
     paddingLeft: theme.spacing[2],

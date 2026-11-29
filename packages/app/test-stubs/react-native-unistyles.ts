@@ -49,7 +49,14 @@ const pinnedTheme = {
   textSpacing: [0, 4, 8, 12, 16, 20, 24, 28, 32],
   sidebarSpacing: [0, 4, 8, 12, 16, 20, 24, 28, 32],
   textLineHeight: 1.4,
-  sidebarRow: { minHeight: 24, controlHeight: 24, lineHeight: 20 },
+  sidebarRow: {
+    minHeight: 24,
+    controlHeight: 24,
+    lineHeight: 20,
+    tightHeight: 28,
+    touchMinHeight: 44,
+    touchTightHeight: 44,
+  },
   fontSize: {
     xs: 12,
     sm: 14,

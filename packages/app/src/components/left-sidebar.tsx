@@ -997,9 +997,10 @@ const staticStyles = RNStyleSheet.create({
 
 const styles = StyleSheet.create((theme) => ({
   // The rows start flush: the chrome row, drag strip, or top band above them gives the inset.
+  // The gap and paddings ride the sidebar axis so a denser sidebar tightens the nav block too.
   sidebarHeaderGroup: {
-    gap: 2,
-    paddingBottom: theme.spacing[1.5],
+    gap: theme.sidebarSpacing[0.5],
+    paddingBottom: theme.sidebarSpacing[1.5],
   },
   desktopDragStrip: {
     position: "relative",
@@ -1013,9 +1014,9 @@ const styles = StyleSheet.create((theme) => ({
     maxHeight: "50%",
   },
   mobileNavRowsGroup: {
-    paddingTop: theme.spacing[2],
-    gap: 2,
-    paddingBottom: theme.spacing[1.5],
+    paddingTop: theme.sidebarSpacing[2],
+    gap: theme.sidebarSpacing[0.5],
+    paddingBottom: theme.sidebarSpacing[1.5],
   },
   sidebarContent: {
     flex: 1,

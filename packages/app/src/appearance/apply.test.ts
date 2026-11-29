@@ -41,7 +41,14 @@ interface FakeTheme {
   textSpacing: Record<keyof typeof SPACING, number>;
   textLineHeight: number;
   sidebarSpacing: Record<keyof typeof SPACING, number>;
-  sidebarRow: { minHeight: number; controlHeight: number; lineHeight: number; tightHeight: number };
+  sidebarRow: {
+    minHeight: number;
+    controlHeight: number;
+    lineHeight: number;
+    tightHeight: number;
+    touchMinHeight: number;
+    touchTightHeight: number;
+  };
   uiRow: { tightHeight: number; controlSm: number; controlMd: number };
   contentMaxWidth: Theme["contentMaxWidth"];
   colors: { foreground: string; syntax: Record<string, string> };
@@ -67,7 +74,14 @@ function makeFakeTheme(): FakeTheme {
     textSpacing: { ...SPACING },
     textLineHeight: 1.4,
     sidebarSpacing: { ...SPACING },
-    sidebarRow: { minHeight: 24, controlHeight: 24, lineHeight: 20, tightHeight: 28 },
+    sidebarRow: {
+      minHeight: 24,
+      controlHeight: 24,
+      lineHeight: 20,
+      tightHeight: 28,
+      touchMinHeight: 44,
+      touchTightHeight: 44,
+    },
     uiRow: { tightHeight: 28, controlSm: 28, controlMd: 32 },
     contentMaxWidth: 820,
     colors: { foreground: "#fff", syntax: {} },
@@ -170,10 +184,26 @@ describe("applyAppearance", () => {
       controlHeight: 16,
       lineHeight: 16.8,
       tightHeight: 16,
+      touchMinHeight: 32,
+      touchTightHeight: 32,
     });
     expect(compact.fontSize.base).toBe(14);
     expect(compact.spacing).toEqual(SPACING);
     expect(Object.values(compact.sidebarSpacing).every((value) => value === 0)).toBe(true);
+  });
+
+  it("tightens the touch row footprint below 100% and keeps the 44pt floor at 100%", () => {
+    applyAppearance(makeInput({ sidebarSpacingPercent: 0 }));
+    expect(runCapturedUpdater().sidebarRow.touchMinHeight).toBe(32);
+    updateTheme.mockClear();
+    applyAppearance(makeInput({ sidebarSpacingPercent: 50 }));
+    expect(runCapturedUpdater().sidebarRow.touchMinHeight).toBe(38);
+    updateTheme.mockClear();
+    applyAppearance(makeInput({ sidebarSpacingPercent: 100 }));
+    expect(runCapturedUpdater().sidebarRow.touchMinHeight).toBe(44);
+    updateTheme.mockClear();
+    applyAppearance(makeInput({ sidebarSpacingPercent: 125 }));
+    expect(runCapturedUpdater().sidebarRow.touchMinHeight).toBe(55);
   });
 
   it("preserves normal sidebar geometry at 100%", () => {
@@ -183,6 +213,8 @@ describe("applyAppearance", () => {
       controlHeight: 24,
       lineHeight: 20,
       tightHeight: 28,
+      touchMinHeight: 44,
+      touchTightHeight: 44,
     });
   });
 

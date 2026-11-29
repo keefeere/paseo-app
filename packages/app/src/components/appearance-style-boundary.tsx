@@ -41,6 +41,8 @@ export function appearanceStyleBoundaryKey(theme: Theme): string {
     theme.sidebarRow.controlHeight,
     theme.sidebarRow.lineHeight,
     theme.sidebarRow.tightHeight,
+    theme.sidebarRow.touchMinHeight,
+    theme.sidebarRow.touchTightHeight,
     theme.uiRow.tightHeight,
     theme.uiRow.controlSm,
     theme.uiRow.controlMd,

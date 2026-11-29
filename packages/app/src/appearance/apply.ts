@@ -9,6 +9,9 @@ import {
   themeContentMaxWidth,
   type Theme,
 } from "@/styles/theme";
+// Same 44pt floor as `TOUCH_TARGET` in `components/ui/control-sizing.ts`. Kept local so the
+// appearance updater does not pull the pointer-capability probe into the theme pipeline.
+const TOUCH_TARGET = 44;
 import { applyRootUiFont } from "./apply-root-font";
 import { textSpacingScale } from "./spacing";
 
@@ -114,6 +117,17 @@ export function applyAppearance(input: AppearanceInput): void {
       const sidebarRatio = Math.min(1, input.sidebarSpacingPercent / 100);
       const controlHeight = 16 + 8 * sidebarRatio;
       const sidebarLineHeight = Math.max(fontSize.base * 1.2, 14 + 6 * sidebarRatio);
+      // Sidebar density is an explicit opt-in to touch rows smaller than the default 44pt.
+      // Keep the default unchanged and bound the dense end to the small control height.
+      const touchRatio = Math.max(0, Math.min(1.25, input.sidebarSpacingPercent / 100));
+      const touchMinHeight = Math.max(
+        32,
+        Math.round(
+          TOUCH_TARGET -
+            12 * Math.max(0, 1 - touchRatio) +
+            (11 * Math.max(0, touchRatio - 1)) / 0.25,
+        ),
+      );
       const sidebarRow = {
         controlHeight,
         lineHeight: sidebarLineHeight,
@@ -125,6 +139,8 @@ export function applyAppearance(input: AppearanceInput): void {
             controlHeight,
             sidebarLineHeight,
           ) + sidebarSpacing[3],
+        touchMinHeight,
+        touchTightHeight: touchMinHeight,
       };
 
       if (t.colorScheme === "light") {
