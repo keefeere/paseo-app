@@ -48,6 +48,9 @@ interface FakeTheme {
     tightHeight: number;
     touchMinHeight: number;
     touchTightHeight: number;
+    titleLineHeight: number;
+    metaLineHeight: number;
+    navMinHeight: number;
   };
   uiRow: { tightHeight: number; controlSm: number; controlMd: number };
   contentMaxWidth: Theme["contentMaxWidth"];
@@ -81,6 +84,9 @@ function makeFakeTheme(): FakeTheme {
       tightHeight: 28,
       touchMinHeight: 44,
       touchTightHeight: 44,
+      titleLineHeight: 20,
+      metaLineHeight: 16,
+      navMinHeight: 52,
     },
     uiRow: { tightHeight: 28, controlSm: 28, controlMd: 32 },
     contentMaxWidth: 820,
@@ -184,8 +190,11 @@ describe("applyAppearance", () => {
       controlHeight: 16,
       lineHeight: 16.8,
       tightHeight: 16,
-      touchMinHeight: 32,
-      touchTightHeight: 32,
+      touchMinHeight: 28,
+      touchTightHeight: 28,
+      titleLineHeight: 18,
+      metaLineHeight: 15,
+      navMinHeight: 36,
     });
     expect(compact.fontSize.base).toBe(14);
     expect(compact.spacing).toEqual(SPACING);
@@ -194,16 +203,23 @@ describe("applyAppearance", () => {
 
   it("tightens the touch row footprint below 100% and keeps the 44pt floor at 100%", () => {
     applyAppearance(makeInput({ sidebarSpacingPercent: 0 }));
-    expect(runCapturedUpdater().sidebarRow.touchMinHeight).toBe(32);
+    expect(runCapturedUpdater().sidebarRow.touchMinHeight).toBe(28);
+    expect(runCapturedUpdater().sidebarRow.titleLineHeight).toBe(18);
+    expect(runCapturedUpdater().sidebarRow.metaLineHeight).toBe(15);
+    expect(runCapturedUpdater().sidebarRow.navMinHeight).toBe(36);
     updateTheme.mockClear();
     applyAppearance(makeInput({ sidebarSpacingPercent: 50 }));
-    expect(runCapturedUpdater().sidebarRow.touchMinHeight).toBe(38);
+    expect(runCapturedUpdater().sidebarRow.touchMinHeight).toBe(36);
+    expect(runCapturedUpdater().sidebarRow.titleLineHeight).toBe(19);
+    expect(runCapturedUpdater().sidebarRow.metaLineHeight).toBe(15);
+    expect(runCapturedUpdater().sidebarRow.navMinHeight).toBe(44);
     updateTheme.mockClear();
     applyAppearance(makeInput({ sidebarSpacingPercent: 100 }));
     expect(runCapturedUpdater().sidebarRow.touchMinHeight).toBe(44);
     updateTheme.mockClear();
     applyAppearance(makeInput({ sidebarSpacingPercent: 125 }));
     expect(runCapturedUpdater().sidebarRow.touchMinHeight).toBe(55);
+    expect(runCapturedUpdater().sidebarRow.navMinHeight).toBe(60);
   });
 
   it("preserves normal sidebar geometry at 100%", () => {
@@ -215,6 +231,9 @@ describe("applyAppearance", () => {
       tightHeight: 28,
       touchMinHeight: 44,
       touchTightHeight: 44,
+      titleLineHeight: 20,
+      metaLineHeight: 16,
+      navMinHeight: 52,
     });
   });
 

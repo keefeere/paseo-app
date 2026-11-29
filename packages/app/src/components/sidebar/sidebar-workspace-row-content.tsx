@@ -542,8 +542,6 @@ export function SidebarWorkspaceTrailingActionOverlay({
 }
 
 // The status dot centres on the title's first line, so both share its line height.
-const TITLE_LINE_HEIGHT = 20;
-
 const styles = StyleSheet.create((theme) => ({
   workspaceRowContent: {
     position: "relative",
@@ -572,7 +570,7 @@ const styles = StyleSheet.create((theme) => ({
   workspaceStatusDot: {
     position: "relative",
     width: densityIconBox("md"),
-    height: TITLE_LINE_HEIGHT,
+    height: theme.sidebarRow.titleLineHeight,
     borderRadius: theme.borderRadius.full,
     flexShrink: 0,
     alignItems: "center",
@@ -625,13 +623,13 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foreground,
     fontSize: theme.fontSize.base,
     fontWeight: "400",
-    lineHeight: TITLE_LINE_HEIGHT,
+    lineHeight: theme.sidebarRow.titleLineHeight,
     opacity: 0.76,
     flex: 1,
     minWidth: 0,
   },
   workspaceTitleEditorSlot: {
-    height: TITLE_LINE_HEIGHT,
+    height: theme.sidebarRow.titleLineHeight,
     flex: 1,
     minWidth: 0,
   },

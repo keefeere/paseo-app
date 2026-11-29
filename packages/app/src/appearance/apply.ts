@@ -117,15 +117,29 @@ export function applyAppearance(input: AppearanceInput): void {
       const sidebarRatio = Math.min(1, input.sidebarSpacingPercent / 100);
       const controlHeight = 16 + 8 * sidebarRatio;
       const sidebarLineHeight = Math.max(fontSize.base * 1.2, 14 + 6 * sidebarRatio);
-      // Sidebar density is an explicit opt-in to touch rows smaller than the default 44pt.
-      // Keep the default unchanged and bound the dense end to the small control height.
+      // Sidebar density opts into touch rows smaller than 44pt; respect the selected font size.
       const touchRatio = Math.max(0, Math.min(1.25, input.sidebarSpacingPercent / 100));
+      const titleLineHeight = Math.max(
+        Math.round(fontSize.base * 1.3),
+        Math.round(20 - 2 * Math.max(0, 1 - touchRatio)),
+      );
+      const metaLineHeight = Math.max(
+        Math.round(fontSize.sm * 1.25),
+        Math.round(16 - 2 * Math.max(0, 1 - touchRatio)),
+      );
       const touchMinHeight = Math.max(
-        32,
+        Math.max(28, titleLineHeight),
         Math.round(
           TOUCH_TARGET -
-            12 * Math.max(0, 1 - touchRatio) +
+            16 * Math.max(0, 1 - touchRatio) +
             (11 * Math.max(0, touchRatio - 1)) / 0.25,
+        ),
+      );
+      // Settings category rows keep their 52pt 100% default and tighten with the slider.
+      const navMinHeight = Math.max(
+        Math.max(36, Math.round(fontSize.base * 1.4)),
+        Math.round(
+          52 - 16 * Math.max(0, 1 - touchRatio) + (8 * Math.max(0, touchRatio - 1)) / 0.25,
         ),
       );
       const sidebarRow = {
@@ -141,6 +155,9 @@ export function applyAppearance(input: AppearanceInput): void {
           ) + sidebarSpacing[3],
         touchMinHeight,
         touchTightHeight: touchMinHeight,
+        titleLineHeight,
+        metaLineHeight,
+        navMinHeight,
       };
 
       if (t.colorScheme === "light") {

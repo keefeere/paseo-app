@@ -40,6 +40,9 @@ interface FakeTheme {
     tightHeight: number;
     touchMinHeight: number;
     touchTightHeight: number;
+    titleLineHeight: number;
+    metaLineHeight: number;
+    navMinHeight: number;
   };
   uiRow: { tightHeight: number; controlSm: number; controlMd: number };
   contentMaxWidth: Theme["contentMaxWidth"];
@@ -73,6 +76,9 @@ function makeFakeTheme(): FakeTheme {
       tightHeight: 28,
       touchMinHeight: 44,
       touchTightHeight: 44,
+      titleLineHeight: 20,
+      metaLineHeight: 16,
+      navMinHeight: 52,
     },
     uiRow: { tightHeight: 28, controlSm: 28, controlMd: 32 },
     contentMaxWidth: 820,
@@ -149,25 +155,46 @@ describe("sidebar row geometry at 0/50/100/125%", () => {
   it("keeps 100% at the current 44pt footprint and tightens below it", () => {
     const [zero, fifty, hundred, hundredTwentyFive] = PERCENTS.map(applyAt);
 
-    // iPhone row height: 32pt at 0%, 38pt at 50%, 44pt at 100% (the current default),
+    // iPhone row height: 28pt at 0%, 36pt at 50%, 44pt at 100% (the current default),
     // 55pt at 125%. The 44pt HIG recommendation is deliberately exceeded in the 0-100%
     // range — denser settings deliberately use touch targets below that recommendation.
-    expect(zero.sidebarRow.touchMinHeight).toBe(32);
-    expect(fifty.sidebarRow.touchMinHeight).toBe(38);
+    expect(zero.sidebarRow.touchMinHeight).toBe(28);
+    expect(fifty.sidebarRow.touchMinHeight).toBe(36);
     expect(hundred.sidebarRow.touchMinHeight).toBe(44);
     expect(hundredTwentyFive.sidebarRow.touchMinHeight).toBe(55);
 
     // Tight rows (header rows) take the same touch curve.
-    expect(zero.sidebarRow.touchTightHeight).toBe(32);
-    expect(fifty.sidebarRow.touchTightHeight).toBe(38);
+    expect(zero.sidebarRow.touchTightHeight).toBe(28);
+    expect(fifty.sidebarRow.touchTightHeight).toBe(36);
     expect(hundred.sidebarRow.touchTightHeight).toBe(44);
     expect(hundredTwentyFive.sidebarRow.touchTightHeight).toBe(55);
 
-    // The floor never clips the title line (20pt) or the `sm` control height, and the
+    // Workspace row content line heights scale with the slider: 18/14pt at 0%, 19/15pt at 50%,
+    // 20/16pt at 100% (the current fixed values).
+    expect(zero.sidebarRow.titleLineHeight).toBe(18);
+    expect(zero.sidebarRow.metaLineHeight).toBe(15);
+    expect(fifty.sidebarRow.titleLineHeight).toBe(19);
+    expect(fifty.sidebarRow.metaLineHeight).toBe(15);
+    expect(hundred.sidebarRow.titleLineHeight).toBe(20);
+    expect(hundred.sidebarRow.metaLineHeight).toBe(16);
+
+    // Settings category rows keep their 52pt 100% default and tighten below it.
+    expect(zero.sidebarRow.navMinHeight).toBe(36);
+    expect(fifty.sidebarRow.navMinHeight).toBe(44);
+    expect(hundred.sidebarRow.navMinHeight).toBe(52);
+    expect(hundredTwentyFive.sidebarRow.navMinHeight).toBe(60);
+
+    // The floor never clips the title line (18pt at 0%) or the `sm` control height, and the
     // 100% default never exceeds the current 44pt footprint.
     for (const theme of [zero, fifty, hundred, hundredTwentyFive]) {
-      expect(theme.sidebarRow.touchMinHeight).toBeGreaterThanOrEqual(32);
-      expect(theme.sidebarRow.touchTightHeight).toBeGreaterThanOrEqual(32);
+      expect(theme.sidebarRow.touchMinHeight).toBeGreaterThanOrEqual(28);
+      expect(theme.sidebarRow.touchTightHeight).toBeGreaterThanOrEqual(28);
+      expect(theme.sidebarRow.touchMinHeight).toBeGreaterThanOrEqual(
+        theme.sidebarRow.titleLineHeight,
+      );
+      expect(theme.sidebarRow.touchMinHeight).toBeGreaterThanOrEqual(
+        theme.sidebarRow.metaLineHeight,
+      );
       expect(theme.sidebarRow.touchMinHeight).toBeGreaterThanOrEqual(theme.sidebarRow.lineHeight);
       expect(theme.sidebarRow.touchMinHeight).toBeGreaterThanOrEqual(
         theme.sidebarRow.controlHeight,
@@ -217,6 +244,58 @@ describe("sidebar row geometry at 0/50/100/125%", () => {
   });
 });
 
+describe("sidebar row geometry at larger font sizes", () => {
+  beforeEach(() => {
+    updateTheme.mockClear();
+    runtime.themeName = undefined;
+  });
+
+  function applyAtFont(percent: number, uiBaseFontSize: number): FakeTheme {
+    updateTheme.mockClear();
+    applyAppearance(makeInput({ sidebarSpacingPercent: percent, uiBaseFontSize }));
+    const updater = updateTheme.mock.calls[0]?.[1] as unknown as ThemeUpdater;
+    return updater(makeFakeTheme());
+  }
+
+  it("floors the line heights on the font size so large text never clips the rows", () => {
+    for (const percent of PERCENTS) {
+      const theme = applyAtFont(percent, 20);
+      // 20pt base: 1.3x = 26pt title line height floor.
+      expect(theme.sidebarRow.titleLineHeight).toBeGreaterThanOrEqual(26);
+      // sm scales proportionally: round(12 * 20/14) = 17pt, 1.25x = 21pt floor.
+      expect(theme.sidebarRow.metaLineHeight).toBeGreaterThanOrEqual(21);
+      // The touch floor never drops below the title line height, so the title never clips.
+      expect(theme.sidebarRow.touchMinHeight).toBeGreaterThanOrEqual(
+        theme.sidebarRow.titleLineHeight,
+      );
+      // The row renders at max(floor, title + meta); the floor never clips the content.
+      expect(theme.sidebarRow.touchMinHeight).toBeGreaterThanOrEqual(28);
+    }
+  });
+
+  it("keeps 100% at its 44pt/52pt defaults at default font size", () => {
+    const theme = applyAtFont(100, 14);
+    expect(theme.sidebarRow.touchMinHeight).toBe(44);
+    expect(theme.sidebarRow.navMinHeight).toBe(52);
+    expect(theme.sidebarRow.titleLineHeight).toBe(20);
+    expect(theme.sidebarRow.metaLineHeight).toBe(16);
+  });
+
+  it("grows the row floors with the font without changing the 100% shape", () => {
+    const defaultTheme = applyAtFont(100, 14);
+    const largeTheme = applyAtFont(100, 20);
+    // At 100% the floors keep their default shape; only the line-height floors grow.
+    expect(largeTheme.sidebarRow.touchMinHeight).toBe(defaultTheme.sidebarRow.touchMinHeight);
+    expect(largeTheme.sidebarRow.navMinHeight).toBe(defaultTheme.sidebarRow.navMinHeight);
+    expect(largeTheme.sidebarRow.titleLineHeight).toBeGreaterThan(
+      defaultTheme.sidebarRow.titleLineHeight,
+    );
+    expect(largeTheme.sidebarRow.metaLineHeight).toBeGreaterThan(
+      defaultTheme.sidebarRow.metaLineHeight,
+    );
+  });
+});
+
 describe("sidebar nav block geometry (service rows)", () => {
   beforeEach(() => {
     updateTheme.mockClear();
@@ -247,7 +326,7 @@ describe("sidebar nav block geometry (service rows)", () => {
     expect(zero.sidebarSpacing[0.5]).toBe(0);
     expect(zero.sidebarSpacing[1.5]).toBe(0);
     expect(zero.sidebarSpacing[2]).toBe(0);
-    expect(zero.sidebarRow.touchMinHeight).toBe(32);
+    expect(zero.sidebarRow.touchMinHeight).toBe(28);
   });
 
   it("keeps the nav row minHeight tied to the touch curve, not a literal", () => {

@@ -20,6 +20,9 @@ describe("appearanceStyleBoundaryKey", () => {
           tightHeight: 16,
           touchMinHeight: 44,
           touchTightHeight: 44,
+          titleLineHeight: 20,
+          metaLineHeight: 16,
+          navMinHeight: 52,
         },
       },
     ]) {
