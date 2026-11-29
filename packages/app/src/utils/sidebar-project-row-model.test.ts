@@ -5,6 +5,7 @@ import type {
 } from "@/hooks/use-sidebar-workspaces-list";
 import {
   buildSidebarProjectRowModel,
+  shouldRenderProjectChildren,
   resolveSidebarProjectIconTarget,
   resolveSidebarProjectIconTargets,
   resolveSidebarProjectLocalPath,
@@ -321,6 +322,34 @@ describe("buildSidebarProjectRowModel", () => {
         target: { serverId: "srv", projectId: "project-srv", iconWorkingDir: "/repo" },
       },
     });
+  });
+});
+
+describe("shouldRenderProjectChildren", () => {
+  it("hides children for a flattened single-workspace project", () => {
+    const rowModel = buildSidebarProjectRowModel({
+      project: project({ workspaces: [workspace({ workspaceId: "ws-only" })] }),
+      collapsed: false,
+      flattenSingleWorkspaceProjects: true,
+    });
+    expect(rowModel.kind).toBe("project_workspace");
+    expect(shouldRenderProjectChildren({ rowModel, collapsed: false })).toBe(false);
+  });
+
+  it("hides children for a collapsed project", () => {
+    const rowModel = buildSidebarProjectRowModel({
+      project: project({ workspaces: [workspace({ workspaceId: "ws-only" })] }),
+      collapsed: true,
+    });
+    expect(shouldRenderProjectChildren({ rowModel, collapsed: true })).toBe(false);
+  });
+
+  it("shows children for an expanded unflattened project", () => {
+    const rowModel = buildSidebarProjectRowModel({
+      project: project({ workspaces: [workspace({ workspaceId: "ws-only" })] }),
+      collapsed: false,
+    });
+    expect(shouldRenderProjectChildren({ rowModel, collapsed: false })).toBe(true);
   });
 });
 

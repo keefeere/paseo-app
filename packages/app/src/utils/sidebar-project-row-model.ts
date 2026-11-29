@@ -54,6 +54,13 @@ function hostTarget(input: {
   };
 }
 
+export function shouldRenderProjectChildren(input: {
+  rowModel: SidebarProjectRowModel;
+  collapsed: boolean;
+}): boolean {
+  return !input.collapsed && input.rowModel.kind !== "project_workspace";
+}
+
 export function shouldFlattenSidebarProject(input: {
   flattenSingleWorkspaceProjects?: boolean;
   totalWorkspaceCount: number;

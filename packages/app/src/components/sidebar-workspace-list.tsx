@@ -149,6 +149,7 @@ import type { PrHint } from "@/git/use-pr-status-query";
 import {
   buildSidebarProjectRowModel,
   resolveSidebarProjectLocalPath,
+  shouldRenderProjectChildren,
   type SidebarProjectHostTarget,
   type SidebarProjectIconTarget,
 } from "@/utils/sidebar-project-row-model";
@@ -1805,7 +1806,7 @@ function ProjectBlock({
   }, [onToggleWorkspacesExpanded, project.viewKey]);
 
   let projectChildren = null;
-  if (!collapsed) {
+  if (shouldRenderProjectChildren({ rowModel, collapsed })) {
     if (project.workspaces.length > 0) {
       const leadingWorkspaceRow = leadingWorkspace ? renderWorkspaceRow(leadingWorkspace) : null;
       projectChildren = (
