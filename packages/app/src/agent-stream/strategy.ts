@@ -63,7 +63,8 @@ export interface StreamViewportHandle {
    * sits on in place. Following output stops; it resumes if the change leaves the list at its end.
    */
   holdRow: (rowId: string, apply: () => void, triggerEdge: DisclosureTriggerEdge) => void;
-  scrollToMessage?: (messageId: string, occurrence?: ScrollToMessageOccurrence) => void;
+  /** Return false if the viewport could not accept the jump yet. */
+  scrollToMessage?: (messageId: string, occurrence?: ScrollToMessageOccurrence) => void | boolean;
 }
 
 export interface StreamSegmentRenderers {

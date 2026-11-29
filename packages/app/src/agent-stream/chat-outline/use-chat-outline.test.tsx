@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { createRef } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { requestChatMessageJump, useChatMessageJumpStore } from "@/stores/chat-message-jump-store";
 import type { StreamViewportHandle } from "../strategy";
 import { useChatOutline } from "./use-chat-outline";
 
@@ -35,6 +36,12 @@ describe("useChatOutline", () => {
     runtime.listAgentTimelinePrompts.mockReset();
     runtime.fetchAgentTimeline.mockReset();
     runtime.subscribeAgentTimeline.mockClear();
+  });
+
+  afterEach(() => {
+    cleanup();
+    const { jump, clearJump } = useChatMessageJumpStore.getState();
+    if (jump) clearJump(jump.requestId);
   });
 
   it("waits for a served timeline before requesting its prompt index", async () => {
@@ -178,7 +185,7 @@ describe("useChatOutline", () => {
           timelineEpoch,
           enabled,
           viewportRef,
-          mountedHistoryMessageIds: new Set(),
+          visibleMessageIds: new Set(),
           onJumpError: vi.fn(),
         }),
       {
@@ -279,7 +286,7 @@ describe("useChatOutline", () => {
       },
     ];
     const { result, rerender } = renderHook(
-      ({ mountedHistoryMessageIds }) =>
+      ({ visibleMessageIds }) =>
         useChatOutline({
           agentId: "agent-1",
           serverId: "server-1",
@@ -289,10 +296,10 @@ describe("useChatOutline", () => {
           enabled: true,
           viewportRef,
           onJumpError: vi.fn(),
-          mountedHistoryMessageIds,
+          visibleMessageIds,
           revealLoadedMessage,
         }),
-      { initialProps: { mountedHistoryMessageIds: new Set<string>() } },
+      { initialProps: { visibleMessageIds: new Set<string>() } },
     );
 
     await waitFor(() => expect(result.current.prompts).toHaveLength(1));
@@ -300,27 +307,26 @@ describe("useChatOutline", () => {
     expect(revealLoadedMessage).toHaveBeenCalledWith("older-prompt");
     expect(scrollToMessage).not.toHaveBeenCalled();
 
-    rerender({ mountedHistoryMessageIds: new Set(["older-prompt"]) });
+    rerender({ visibleMessageIds: new Set(["older-prompt"]) });
     await waitFor(() => expect(scrollToMessage).toHaveBeenCalledWith("older-prompt"));
   });
 
-  it("reveals a fetched prompt that lands outside the mounted history window", async () => {
+  it("keeps a search result pending until the active viewport accepts the rehydrated row", async () => {
     runtime.listAgentTimelinePrompts.mockResolvedValue({
       epoch: "epoch-1",
       prompts: [{ seq: 1, timestamp: new Date(1).toISOString(), preview: "prompt" }],
     });
     const fetch = deferred<void>();
     runtime.fetchAgentTimeline.mockReturnValue(fetch.promise);
-    const scrollToMessage = vi.fn();
+    const scrollToMessage = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
     const revealLoadedMessage = vi.fn(() => true);
-    const viewportRef = {
-      current: {
-        scrollToBottom: vi.fn(),
-        prepareForViewportChange: vi.fn(),
-        holdRow: vi.fn(),
-        scrollToMessage,
-      },
+    const viewport: StreamViewportHandle = {
+      scrollToBottom: vi.fn(),
+      prepareForViewportChange: vi.fn(),
+      holdRow: vi.fn(),
+      scrollToMessage,
     };
+    const viewportRef: { current: StreamViewportHandle | null } = { current: null };
     const fetchedPrompt = {
       id: "fetched-prompt",
       kind: "user_message" as const,
@@ -328,8 +334,8 @@ describe("useChatOutline", () => {
       timestamp: new Date(1),
       timelineCursor: { epoch: "epoch-1", seq: 1 },
     };
-    const { result, rerender } = renderHook(
-      ({ tail, mountedHistoryMessageIds }) =>
+    const { rerender } = renderHook(
+      ({ tail, visibleMessageIds, isActive }) =>
         useChatOutline({
           agentId: "agent-1",
           serverId: "server-1",
@@ -337,30 +343,48 @@ describe("useChatOutline", () => {
           tail,
           head: [],
           enabled: true,
+          isActive,
           viewportRef,
           onJumpError: vi.fn(),
-          mountedHistoryMessageIds,
+          visibleMessageIds,
           revealLoadedMessage,
         }),
       {
         initialProps: {
           tail: [] as (typeof fetchedPrompt)[],
-          mountedHistoryMessageIds: new Set<string>(),
+          visibleMessageIds: new Set<string>(),
+          isActive: false,
         },
       },
     );
 
-    await waitFor(() => expect(result.current.prompts).toHaveLength(1));
-    act(() => result.current.jumpToPrompt(1));
-    await waitFor(() => expect(runtime.fetchAgentTimeline).toHaveBeenCalledOnce());
+    const hit = { serverId: "server-1", agentId: "agent-1", epoch: "epoch-1", seq: 1 };
+    act(() => requestChatMessageJump(hit));
+    expect(runtime.fetchAgentTimeline).not.toHaveBeenCalled();
 
-    rerender({ tail: [fetchedPrompt], mountedHistoryMessageIds: new Set<string>() });
-    await waitFor(() => expect(revealLoadedMessage).toHaveBeenCalledWith(fetchedPrompt.id));
+    rerender({ tail: [], visibleMessageIds: new Set(), isActive: true });
+    expect(runtime.fetchAgentTimeline).toHaveBeenCalledOnce();
+
+    rerender({ tail: [fetchedPrompt], visibleMessageIds: new Set(), isActive: true });
+    expect(revealLoadedMessage).toHaveBeenCalledWith(fetchedPrompt.id);
     expect(scrollToMessage).not.toHaveBeenCalled();
 
-    rerender({ tail: [fetchedPrompt], mountedHistoryMessageIds: new Set([fetchedPrompt.id]) });
-    await waitFor(() => expect(scrollToMessage).toHaveBeenCalledOnce());
-    expect(scrollToMessage).toHaveBeenCalledWith(fetchedPrompt.id);
+    const visible = { tail: [fetchedPrompt], visibleMessageIds: new Set([fetchedPrompt.id]) };
+    rerender({ ...visible, isActive: true });
+    expect(scrollToMessage).not.toHaveBeenCalled();
+    expect(useChatMessageJumpStore.getState().jump).toMatchObject(hit);
+
+    viewportRef.current = viewport;
+    rerender({ ...visible, visibleMessageIds: new Set([fetchedPrompt.id]), isActive: true });
+    expect(scrollToMessage.mock.calls).toEqual([[fetchedPrompt.id]]);
+    expect(useChatMessageJumpStore.getState().jump).toMatchObject(hit);
+
+    rerender({ ...visible, isActive: false });
+    expect(scrollToMessage.mock.calls).toEqual([[fetchedPrompt.id]]);
+    rerender({ ...visible, isActive: true });
+    expect(scrollToMessage.mock.calls).toEqual([[fetchedPrompt.id], [fetchedPrompt.id]]);
+    expect(useChatMessageJumpStore.getState().jump).toBeNull();
+    expect(runtime.fetchAgentTimeline).toHaveBeenCalledOnce();
     await act(async () => fetch.resolve());
   });
 
@@ -395,7 +419,7 @@ describe("useChatOutline", () => {
         enabled: true,
         viewportRef: { current: viewport },
         onJumpError: vi.fn(),
-        mountedHistoryMessageIds: new Set<string>(),
+        visibleMessageIds: new Set([livePrompt.id]),
         revealLoadedMessage,
       }),
     );

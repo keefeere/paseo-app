@@ -1,5 +1,14 @@
 import type { AgentTimelinePromptIndexPayload } from "@getpaseo/client/internal/daemon-client";
 import type { ChatMessageJump } from "@/stores/chat-message-jump-store";
+import type { StreamViewportHandle } from "../strategy";
+
+export function deliverChatMessageJump(
+  viewport: Pick<StreamViewportHandle, "scrollToMessage"> | null,
+  messageId: string,
+): boolean {
+  if (!viewport?.scrollToMessage) return false;
+  return viewport.scrollToMessage(messageId) !== false;
+}
 
 export function selectChatMessageJump(
   request: ChatMessageJump | null,

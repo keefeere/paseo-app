@@ -697,7 +697,7 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
       isActive: isActive && isAuthoritativeHistoryReady,
       viewportRef,
       onJumpError: handleTimelineHistoryLoadError,
-      mountedHistoryMessageIds,
+      visibleMessageIds: mountedMessageIds,
       revealLoadedMessage,
     });
     // Read through a stable event so a collapse rerun does not change the renderer identity;

@@ -9,6 +9,7 @@ import type { StreamItem } from "@/types/stream";
 import type { StreamViewportHandle } from "../strategy";
 import {
   createActivePromptPublisher,
+  deliverChatMessageJump,
   resolveActivePromptSeq,
   selectChatMessageJump,
   shouldAcceptPromptIndexEpoch,
@@ -21,9 +22,9 @@ const NO_STREAM_ITEMS: StreamItem[] = [];
 
 interface PendingPromptJump {
   requestId: number;
+  externalRequestId: number | undefined;
   seq: number;
   fetchSettled: boolean;
-  hasScrolled: boolean;
 }
 
 export interface UseChatOutlineInput {
@@ -36,8 +37,8 @@ export interface UseChatOutlineInput {
   isActive?: boolean;
   viewportRef: RefObject<StreamViewportHandle | null>;
   onJumpError: () => void;
-  // Message ids of the history the viewport has mounted. Live head messages are always mounted.
-  mountedHistoryMessageIds?: ReadonlySet<string>;
+  // History and live-head messages represented in the viewport's current row data.
+  visibleMessageIds?: Pick<ReadonlySet<string>, "has">;
   revealLoadedMessage?: (messageId: string) => boolean;
 }
 
@@ -45,8 +46,6 @@ export interface ChatOutline {
   prompts: ChatOutlinePrompt[];
   activePrompt: ActivePromptSource;
   jumpToPrompt: (seq: number) => void;
-  /** Land on any timeline position, including an assistant reply, with the host's own epoch. */
-  jumpToMessage: (seq: number, epoch: string) => void;
   reportReadingPosition: (seq: number | null) => void;
 }
 
@@ -78,7 +77,7 @@ export function useChatOutline({
   isActive = true,
   viewportRef,
   onJumpError,
-  mountedHistoryMessageIds,
+  visibleMessageIds,
   revealLoadedMessage,
 }: UseChatOutlineInput): ChatOutline {
   const [index, setIndex] = useState<AgentTimelinePromptIndexPayload | null>(null);
@@ -86,6 +85,7 @@ export function useChatOutline({
   const [activePrompt] = useState(createActivePromptPublisher);
   const readingSeqRef = useRef<number | null>(null);
   const nextJumpRequestIdRef = useRef(0);
+  const startedExternalJumpRef = useRef<number | null>(null);
   const nextIndexRequestIdRef = useRef(0);
   const loadedHead = head ?? NO_STREAM_ITEMS;
   const prompts = enabled ? (index?.prompts ?? NO_PROMPTS) : NO_PROMPTS;
@@ -148,10 +148,11 @@ export function useChatOutline({
 
   useEffect(() => {
     nextJumpRequestIdRef.current += 1;
+    startedExternalJumpRef.current = null;
     setPendingJump(null);
     readingSeqRef.current = null;
     activePrompt.publish(null);
-  }, [activePrompt, agentId, timelineEpoch]);
+  }, [activePrompt, agentId, serverId, timelineEpoch]);
 
   // The transcript reports its reading position long before the index arrives, and a reader
   // who never scrolls would otherwise sit on an unmarked rail.
@@ -160,83 +161,90 @@ export function useChatOutline({
   }, [prompts, publishActivePrompt]);
 
   useEffect(() => {
-    if (!isActive || pendingJump === null || pendingJump.hasScrolled) return;
+    if (!isActive || pendingJump?.requestId !== nextJumpRequestIdRef.current) return;
+    const externalRequestId = pendingJump.externalRequestId;
+    if (
+      externalRequestId !== undefined &&
+      useChatMessageJumpStore.getState().jump?.requestId !== externalRequestId
+    ) {
+      setPendingJump(null);
+      return;
+    }
+    const settle = () => {
+      if (externalRequestId !== undefined) {
+        useChatMessageJumpStore.getState().clearJump(externalRequestId);
+      }
+      setPendingJump(null);
+    };
     const target = findLoadedItem(
       tail,
       loadedHead,
       (item) => item.timelineCursor?.seq === pendingJump.seq,
     );
     if (target) {
-      const isMounted =
-        mountedHistoryMessageIds === undefined ||
-        mountedHistoryMessageIds.has(target.id) ||
-        loadedHead.includes(target);
-      if (!isMounted) {
+      if (visibleMessageIds && !visibleMessageIds.has(target.id)) {
         revealLoadedMessage?.(target.id);
         return;
       }
-      viewportRef.current?.scrollToMessage?.(target.id);
-      setPendingJump((current) => {
-        if (current?.requestId !== pendingJump.requestId) return current;
-        return { ...current, hasScrolled: true };
-      });
+      if (deliverChatMessageJump(viewportRef.current, target.id)) settle();
       return;
     }
-    if (pendingJump.fetchSettled) setPendingJump(null);
+    if (pendingJump.fetchSettled) settle();
   }, [
     isActive,
     loadedHead,
     tail,
-    mountedHistoryMessageIds,
+    visibleMessageIds,
     pendingJump,
     revealLoadedMessage,
     viewportRef,
   ]);
 
-  const jumpToSeq = useStableEvent((seq: number, epochHint: string | null) => {
-    nextJumpRequestIdRef.current += 1;
-    setPendingJump(null);
-    const loaded = findLoadedItem(tail, loadedHead, (item) => item.timelineCursor?.seq === seq);
-    if (loaded) {
-      if (revealLoadedMessage?.(loaded.id)) {
-        const requestId = nextJumpRequestIdRef.current;
-        setPendingJump({ requestId, seq, fetchSettled: true, hasScrolled: false });
+  const jumpToSeq = useStableEvent(
+    (seq: number, epochHint: string | null, externalRequestId?: number) => {
+      const requestId = ++nextJumpRequestIdRef.current;
+      const loaded = findLoadedItem(tail, loadedHead, (item) => item.timelineCursor?.seq === seq);
+      if (loaded) {
+        setPendingJump({ requestId, externalRequestId, seq, fetchSettled: true });
         return;
       }
-      viewportRef.current?.scrollToMessage?.(loaded.id);
-      return;
-    }
-    const epoch = epochHint ?? index?.epoch ?? timelineEpoch;
-    if (!epoch) return;
-    const requestId = nextJumpRequestIdRef.current;
-    setPendingJump({ requestId, seq, fetchSettled: false, hasScrolled: false });
-    void getHostRuntimeStore()
-      .fetchAgentTimeline(serverId, agentId, planTimelinePromptJump({ epoch, seq }))
-      .catch((error: unknown) => {
-        console.warn("Failed to load a Chat outline window", error);
-        onJumpError();
-      })
-      .finally(() => {
-        setPendingJump((current) => {
-          if (current?.requestId !== requestId) return current;
-          return { ...current, fetchSettled: true };
+      const epoch = epochHint ?? index?.epoch ?? timelineEpoch;
+      if (!epoch) {
+        setPendingJump(null);
+        return;
+      }
+      setPendingJump({ requestId, externalRequestId, seq, fetchSettled: false });
+      void getHostRuntimeStore()
+        .fetchAgentTimeline(serverId, agentId, planTimelinePromptJump({ epoch, seq }))
+        .catch((error: unknown) => {
+          console.warn("Failed to load a Chat outline window", error);
+          onJumpError();
+        })
+        .finally(() => {
+          setPendingJump((current) => {
+            if (current?.requestId !== requestId) return current;
+            return { ...current, fetchSettled: true };
+          });
         });
-      });
-  });
-
-  const jumpToPrompt = useStableEvent((seq: number) =>
-    jumpToSeq(seq, index?.epoch ?? timelineEpoch),
+    },
   );
-  const jumpToMessage = useStableEvent((seq: number, epoch: string) => jumpToSeq(seq, epoch));
+
+  const jumpToPrompt = useStableEvent((seq: number) => {
+    if (pendingJump?.externalRequestId !== undefined) {
+      useChatMessageJumpStore.getState().clearJump(pendingJump.externalRequestId);
+    }
+    jumpToSeq(seq, index?.epoch ?? timelineEpoch);
+  });
 
   // A message search result from another surface opens this chat and asks for its position.
   const pendingJumpRequest = useChatMessageJumpStore((state) => state.jump);
   useEffect(() => {
     const request = selectChatMessageJump(pendingJumpRequest, { serverId, agentId, isActive });
-    if (!request) return;
-    jumpToMessage(request.seq, request.epoch);
-    useChatMessageJumpStore.getState().clearJump(request.requestId);
-  }, [agentId, isActive, jumpToMessage, pendingJumpRequest, serverId]);
+    if (!request || startedExternalJumpRef.current === request.requestId) return;
+    // Keep the store request addressable across a remount until a viewport accepts it.
+    startedExternalJumpRef.current = request.requestId;
+    jumpToSeq(request.seq, request.epoch, request.requestId);
+  }, [agentId, isActive, jumpToSeq, pendingJumpRequest, serverId, timelineEpoch]);
 
-  return { prompts, activePrompt, jumpToPrompt, jumpToMessage, reportReadingPosition };
+  return { prompts, activePrompt, jumpToPrompt, reportReadingPosition };
 }

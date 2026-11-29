@@ -29,11 +29,16 @@ import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Button } from "@/components/ui/button";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useTranslation } from "react-i18next";
-import { getStreamItemMessageId, type StreamItem } from "@/types/stream";
+import type { StreamItem } from "@/types/stream";
 import type { Theme } from "@/styles/theme";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { useIsMobilePanelActive } from "@/mobile-panels/provider";
 import { shouldAnimateNativeScrollToBottom } from "./native-scroll-animation";
+import {
+  findNativeMessageJumpRow,
+  resolveNativeMessageJumpRow,
+  scrollNativeMessageIntoView,
+} from "./native-message-jump";
 import { useRevisedHistoryRows } from "./history-row-revision";
 import { useBottomAnchorController } from "./bottom-anchor-controller";
 import { useScrollKeyboardDismiss } from "./scroll-keyboard-dismiss/use-scroll-keyboard-dismiss";
@@ -183,7 +188,7 @@ function NativeStreamViewport(props: StreamRenderInput & { strategy: StreamStrat
   const listRef = useRef<LegendListRef>(null);
   // LegendList places the rows once, behind a hidden reveal, when the list mounts.
   const [isListPlaced, setIsListPlaced] = useState(false);
-  const [messageJump, setMessageJump] = useState<{ rowId: string } | null>(null);
+  const [messageJump, setMessageJump] = useState<{ messageId: string } | null>(null);
   const activeMessageScroll = useRef<Promise<void> | null>(null);
   const isListPlacedRef = useRef(isListPlaced);
   isListPlacedRef.current = isListPlaced;
@@ -481,28 +486,34 @@ function NativeStreamViewport(props: StreamRenderInput & { strategy: StreamStrat
       listRef.current?.cancelScroll();
     }
   });
-  const scrollToMessage = useStableEvent((messageId: string) => {
-    const row = rows.find((item) => getStreamItemMessageId(item) === messageId);
-    if (!row) return;
+  const scrollToMessage = useStableEvent((messageId: string): boolean => {
+    if (!isActive || !listRef.current || findNativeMessageJumpRow(rows, messageId) === undefined) {
+      return false;
+    }
     cancelMessageJump();
     cancelDisclosureHold();
     bottomAnchorController.detachByUser();
-    setMessageJump({ rowId: row.id });
+    setMessageJump({ messageId });
+    return true;
+  });
+  const jumpRowId = resolveNativeMessageJumpRow({
+    rows,
+    messageId: messageJump?.messageId,
+    isActive,
+    isListPlaced,
+    isEndPinned,
   });
   useEffect(() => {
     if (!isActive) cancelMessageJump();
   }, [cancelMessageJump, isActive]);
   useEffect(() => {
-    if (!isActive || !isListPlaced || isEndPinned || !messageJump) return;
+    if (jumpRowId === undefined) return;
     // Initial placement and the native end pin must release the offset before LegendList
-    // takes over. Use the row key so prepending history cannot change the destination.
+    // takes over. Resolve the key against the current rows after that commit.
     const list = listRef.current;
     if (!list) return;
-    const scroll = list.scrollToKey({
-      key: messageJump.rowId,
-      animated: false,
-      viewPosition: 0,
-      viewOffset: topOverlayInset,
+    const scroll = scrollNativeMessageIntoView(list, jumpRowId, topOverlayInset, (error) => {
+      console.warn("Failed to scroll to a native chat message", error);
     });
     activeMessageScroll.current = scroll;
     void scroll.then(() => {
@@ -510,7 +521,7 @@ function NativeStreamViewport(props: StreamRenderInput & { strategy: StreamStrat
       return undefined;
     });
     setMessageJump(null);
-  }, [isActive, isEndPinned, isListPlaced, messageJump, topOverlayInset]);
+  }, [jumpRowId, messageJump, topOverlayInset]);
 
   useEffect(() => {
     const handle: StreamViewportHandle = {

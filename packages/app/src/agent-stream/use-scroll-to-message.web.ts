@@ -108,9 +108,9 @@ export function useScrollToMessage({
       const cancel = () => settleController.cancel();
       occurrence?.signal.addEventListener("abort", cancel, { once: true });
       removeAbortListener.current = () => occurrence?.signal.removeEventListener("abort", cancel);
-      if (!active) return;
+      if (!active) return false;
       const container = scrollContainerRef.current;
-      if (!container) return;
+      if (!container) return false;
       cancelPendingStickToBottom();
       setFollowOutput(false);
 
@@ -125,7 +125,7 @@ export function useScrollToMessage({
         container.scrollTop += delta;
         settleController.start(messageId);
         onNearBottomChange(false);
-        return;
+        return true;
       }
 
       const index = historyVirtualized.findIndex(
@@ -135,7 +135,9 @@ export function useScrollToMessage({
         rowVirtualizer.scrollToIndex(index, { align: "start" });
         settleController.start(messageId);
         onNearBottomChange(false);
+        return true;
       }
+      return false;
     },
     [
       active,

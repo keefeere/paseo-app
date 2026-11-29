@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { useChatOutlineRail as useNativeChatOutlineRail } from "@/chat-rail/index.native";
+import type { StreamItem } from "@/types/stream";
+import { resolveNativeMessageJumpRow, scrollNativeMessageIntoView } from "../native-message-jump";
 import {
   createActivePromptPublisher,
+  deliverChatMessageJump,
   shouldAcceptPromptIndexEpoch,
   promptTickMagnification,
   resolveActivePromptSeq,
@@ -40,6 +43,78 @@ describe("Command Center message jumps", () => {
     expect(selectChatMessageJump(request, { ...nativeChat, isActive: false })).toBeNull();
     expect(selectChatMessageJump(request, { ...nativeChat, serverId: "host-b" })).toBeNull();
     expect(selectChatMessageJump(request, { ...nativeChat, agentId: "agent-b" })).toBeNull();
+  });
+});
+
+describe("message jump scroll handoff", () => {
+  it("does not acknowledge a missing viewport or a viewport that cannot accept the row yet", () => {
+    expect(deliverChatMessageJump(null, "message-a")).toBe(false);
+    expect(deliverChatMessageJump({}, "message-a")).toBe(false);
+    expect(deliverChatMessageJump({ scrollToMessage: () => false }, "message-a")).toBe(false);
+
+    const received: string[] = [];
+    const viewport = {
+      scrollToMessage: (id: string) => {
+        received.push(id);
+        return true;
+      },
+    };
+    expect(deliverChatMessageJump(viewport, "message-a")).toBe(true);
+    expect(received).toEqual(["message-a"]);
+  });
+
+  it("waits to move the native viewport until it is active, placed, unpinned and contains the rehydrated row", () => {
+    const rows: StreamItem[] = [
+      {
+        kind: "user_message",
+        id: "message-a",
+        text: "Older message",
+        timestamp: new Date(0),
+      },
+    ];
+    const ready = {
+      rows,
+      messageId: "message-a",
+      isActive: true,
+      isListPlaced: true,
+      isEndPinned: false,
+    };
+    expect(resolveNativeMessageJumpRow({ ...ready, isActive: false })).toBeUndefined();
+    expect(resolveNativeMessageJumpRow({ ...ready, isListPlaced: false })).toBeUndefined();
+    expect(resolveNativeMessageJumpRow({ ...ready, isEndPinned: true })).toBeUndefined();
+    expect(resolveNativeMessageJumpRow({ ...ready, rows: [] })).toBeUndefined();
+    expect(resolveNativeMessageJumpRow(ready)).toBe("message-a");
+  });
+
+  it("scrolls to the native row key at the top inset", async () => {
+    const requests: unknown[] = [];
+    const errors: unknown[] = [];
+    await scrollNativeMessageIntoView(
+      {
+        scrollToKey: async (request) => {
+          requests.push(request);
+        },
+      },
+      "row-a",
+      24,
+      (error) => errors.push(error),
+    );
+    expect(requests).toEqual([{ key: "row-a", animated: false, viewPosition: 0, viewOffset: 24 }]);
+    expect(errors).toEqual([]);
+  });
+
+  it("reports a rejected native scroll without rejecting its completion", async () => {
+    const error = new Error("native scroll failed");
+    const errors: unknown[] = [];
+    await expect(
+      scrollNativeMessageIntoView(
+        { scrollToKey: () => Promise.reject(error) },
+        "row-a",
+        24,
+        (rejection) => errors.push(rejection),
+      ),
+    ).resolves.toBeUndefined();
+    expect(errors).toEqual([error]);
   });
 });
 
