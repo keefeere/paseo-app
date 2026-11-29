@@ -37,6 +37,14 @@ Existing higher legacy versions can make a build under this policy look like a d
 
 `packages/desktop/electron-builder.yml` points to the keefeere/paseo-app release feed. Pointing it at upstream risks replacing the fork with vanilla Paseo when an upstream release is newer. Published fork releases can provide updates; draft releases and unpublished artifacts do not by themselves provide a published feed. Verify the selected channel and release assets before relying on an update.
 
+## iOS SideStore
+
+SideStore builds use the separate bundle ID `com.keefeere.paseo` and URL scheme `paseo-fork`, so they can coexist with the official app. The unsigned IPA is re-signed by SideStore; it does not update a daemon.
+
+Keep the installed SideStore source URL stable and retain earlier version entries and assets. `build_number` alone does not cause SideStore to offer an update when the version is unchanged. For upstream `X.Y.Z`, use release number `N` from 1–999 to set the iOS version to `X.Y.(Z * 1000 + N)`: for example, `0.18.1001` is the first fork build of `0.18.1`. Keep Expo's app version at the upstream base. The version in the app's help menu is the base, not the SideStore version.
+
+Dispatch `ios-sidestore.yml` from `main` with `release_number`. Before replacing the existing source asset, upload the IPA under a version-specific name and verify its checksum and plist. Verify the exact source URL without a cache-busting query afterward; a replaced GitHub release asset can temporarily serve a cached redirect. A published source is not proof that a device installed or retained data through the update.
+
 ## Build
 
 1. On a branch from `main`, set the build version, then commit `chore(build): stamp v<version> (upstream <base>)`:

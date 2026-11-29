@@ -1,6 +1,6 @@
 # Fork inventory
 
-Reconciled against fork `main` (`72d5f4ffb`) and official upstream tag `v0.17.4` (an ancestor of `main`), checked 2026-11-25 UTC.
+This is a historical audit of fork `main` (`72d5f4ffb`) against upstream `v0.17.4`, checked 2026-11-25 UTC. Its file counts, findings, PR states, and test results are not a current release checklist. The current fork build baseline and release procedure are in [fork-builds.md](fork-builds.md).
 
 `git diff --name-only v0.17.4 72d5f4ffb` spans **272 files**. Every changed file maps to one of the 11 feature groups below, the shared app settings schema (`use-settings`), or 3 accidental merge-resolution artifacts.
 
@@ -8,9 +8,11 @@ Sources reconciled: full tree diff (`v0.17.4..72d5f4ffb`), the 88 first-parent n
 
 **Evidence boundary:** **Reconciled** means source diff, Git history, branches, PRs, vault records, and targeted automated tests have been reconciled against `v0.17.4` and `72d5f4ffb`. Passing unit or mock-provider tests do not establish live multi-platform UI acceptance, real-provider replay, or published release verification; run the manual checks below after an upstream merge.
 
-**Changes since the snapshot:** `13dcca16b` corrected the CI workflow test, and `94e8e1315` synchronized the Ukrainian resource (the implementing agent reported locale tests passing). Subsequent fixes address the two flatten model discrepancies, daemon image projection, Pi history event assertions, and no-echo steer image identity. The findings and test counts below describe the original snapshot, not the current working tree. Rewind-time image cleanup is not implemented: no deletion of refs or files anywhere. Rewindable providers can preserve the rewound-away branch (Claude forks, Codex forks, Pi navigates the tree, OMP branches, plugin-defined `session.revert`), so absence from the active-branch replay proves nothing about inactive branches; and no exclusive lock over the home exists — the PID lock is a boot-time identity check, not a write exclusion — so even zero-referenced-file sweeps cannot be proven safe against another writer. Pi image-only provider replay and live acceptance also remain open.
+**Changes since the snapshot:** `13dcca16b` corrected the CI workflow test, and `94e8e1315` synchronized the Ukrainian resource (the implementing agent reported locale tests passing). Subsequent fixes address the two flatten model discrepancies, daemon image projection, Pi history event assertions, and no-echo steer image identity. The findings and test counts below describe the original snapshot, not the current working tree. Rewind-time image cleanup is not implemented: no deletion of refs or files anywhere. Rewindable providers can preserve the rewound-away branch (Claude forks, Codex forks, Pi navigates the tree, OMP branches, plugin-defined `session.revert`), so absence from the active-branch replay proves nothing about inactive branches; and no exclusive lock over the home exists — the PID lock is a boot-time identity check, not a write exclusion — so even zero-referenced-file sweeps cannot be proven safe against another writer. Pi image-only provider replay was subsequently implemented in `8e355148b` and merged into `main`; real-provider replay across compaction remains unverified.
 
-## Summary by feature group
+## Historical summary by feature group
+
+The table and findings below describe the audited snapshot. In particular, the listed Ukrainian parity, CI contract, image projection, Pi history assertions, no-echo steer, and initial flatten model failures were addressed later. Do not use these historical failures as evidence of a current regression.
 
 | #   | Feature group                                                                                                   | Audit status | Code / test status    | Files | Upstream PR  | Primary open gaps                                                            |
 | --- | --------------------------------------------------------------------------------------------------------------- | ------------ | --------------------- | ----: | ------------ | ---------------------------------------------------------------------------- |
@@ -30,7 +32,7 @@ Shared files outside a single group: `packages/app/src/hooks/use-settings/{index
 
 ## Open findings and merge artifacts
 
-### Failing tests on `main` (`72d5f4ffb`)
+### Tests that failed on the audited snapshot (`72d5f4ffb`)
 
 1. **Ukrainian locale parity** (`packages/app/src/i18n/resources.test.ts:180`): fails for `uk` with 2,493 canonical keys vs 2,567 in English — 82 English-only keys (`settings` 39, `newWorkspace` 26, `providerUsage` 8, `message` 7, `shell` 1, `workspace` 1) and 8 Ukrainian-only keys (net -74).
 2. **CI workflow contract** (`scripts/ci-workflow.test.mjs:618`): 31/32 pass; fails because the assertion checks for literal `mkdir -p release-manifests` before `cd release-manifests`, whereas fork `desktop-release.yml` runs `mkdir -p release-manifests/final`.
