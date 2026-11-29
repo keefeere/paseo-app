@@ -10,6 +10,7 @@ import type { StreamViewportHandle } from "../strategy";
 import {
   createActivePromptPublisher,
   resolveActivePromptSeq,
+  selectChatMessageJump,
   shouldAcceptPromptIndexEpoch,
   type ActivePromptSource,
   type ChatOutlinePrompt,
@@ -32,6 +33,7 @@ export interface UseChatOutlineInput {
   tail: StreamItem[];
   head: StreamItem[] | undefined;
   enabled: boolean;
+  isActive?: boolean;
   viewportRef: RefObject<StreamViewportHandle | null>;
   onJumpError: () => void;
   // Message ids of the history the viewport has mounted. Live head messages are always mounted.
@@ -73,6 +75,7 @@ export function useChatOutline({
   tail,
   head,
   enabled,
+  isActive = true,
   viewportRef,
   onJumpError,
   mountedHistoryMessageIds,
@@ -84,19 +87,19 @@ export function useChatOutline({
   const readingSeqRef = useRef<number | null>(null);
   const nextJumpRequestIdRef = useRef(0);
   const nextIndexRequestIdRef = useRef(0);
-  // A disabled outline (every native viewport) must not pay for the timeline per delta.
-  const loadedTail = enabled ? tail : NO_STREAM_ITEMS;
-  const loadedHead = enabled ? (head ?? NO_STREAM_ITEMS) : NO_STREAM_ITEMS;
+  const loadedHead = head ?? NO_STREAM_ITEMS;
   const prompts = enabled ? (index?.prompts ?? NO_PROMPTS) : NO_PROMPTS;
 
   // The viewed timeline already owns live delivery and reconnect catch-up. Its complete
   // loaded items (including rows outside the mounted window) invalidate the prompt index.
   // Only the head changes per streamed delta, so the tail's contribution is memoized.
   const tailPromptSeq = useMemo(
-    () => latestPromptSeqIn(loadedTail, timelineEpoch),
-    [loadedTail, timelineEpoch],
+    () => (enabled ? latestPromptSeqIn(tail, timelineEpoch) : -1),
+    [enabled, tail, timelineEpoch],
   );
-  const latestPromptSeq = Math.max(tailPromptSeq, latestPromptSeqIn(loadedHead, timelineEpoch));
+  const latestPromptSeq = enabled
+    ? Math.max(tailPromptSeq, latestPromptSeqIn(loadedHead, timelineEpoch))
+    : -1;
 
   useEffect(() => setIndex(null), [agentId, enabled, serverId, timelineEpoch]);
 
@@ -157,14 +160,13 @@ export function useChatOutline({
   }, [prompts, publishActivePrompt]);
 
   useEffect(() => {
-    if (pendingJump === null) return;
+    if (!isActive || pendingJump === null || pendingJump.hasScrolled) return;
     const target = findLoadedItem(
-      loadedTail,
+      tail,
       loadedHead,
       (item) => item.timelineCursor?.seq === pendingJump.seq,
     );
     if (target) {
-      if (pendingJump.hasScrolled) return;
       const isMounted =
         mountedHistoryMessageIds === undefined ||
         mountedHistoryMessageIds.has(target.id) ||
@@ -182,8 +184,9 @@ export function useChatOutline({
     }
     if (pendingJump.fetchSettled) setPendingJump(null);
   }, [
+    isActive,
     loadedHead,
-    loadedTail,
+    tail,
     mountedHistoryMessageIds,
     pendingJump,
     revealLoadedMessage,
@@ -193,11 +196,7 @@ export function useChatOutline({
   const jumpToSeq = useStableEvent((seq: number, epochHint: string | null) => {
     nextJumpRequestIdRef.current += 1;
     setPendingJump(null);
-    const loaded = findLoadedItem(
-      loadedTail,
-      loadedHead,
-      (item) => item.timelineCursor?.seq === seq,
-    );
+    const loaded = findLoadedItem(tail, loadedHead, (item) => item.timelineCursor?.seq === seq);
     if (loaded) {
       if (revealLoadedMessage?.(loaded.id)) {
         const requestId = nextJumpRequestIdRef.current;
@@ -233,11 +232,11 @@ export function useChatOutline({
   // A message search result from another surface opens this chat and asks for its position.
   const pendingJumpRequest = useChatMessageJumpStore((state) => state.jump);
   useEffect(() => {
-    if (!enabled || !pendingJumpRequest) return;
-    if (pendingJumpRequest.serverId !== serverId || pendingJumpRequest.agentId !== agentId) return;
-    jumpToMessage(pendingJumpRequest.seq, pendingJumpRequest.epoch);
-    useChatMessageJumpStore.getState().clearJump(pendingJumpRequest.requestId);
-  }, [agentId, enabled, jumpToMessage, pendingJumpRequest, serverId]);
+    const request = selectChatMessageJump(pendingJumpRequest, { serverId, agentId, isActive });
+    if (!request) return;
+    jumpToMessage(request.seq, request.epoch);
+    useChatMessageJumpStore.getState().clearJump(request.requestId);
+  }, [agentId, isActive, jumpToMessage, pendingJumpRequest, serverId]);
 
   return { prompts, activePrompt, jumpToPrompt, jumpToMessage, reportReadingPosition };
 }

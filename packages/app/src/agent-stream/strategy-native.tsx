@@ -29,7 +29,7 @@ import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Button } from "@/components/ui/button";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useTranslation } from "react-i18next";
-import type { StreamItem } from "@/types/stream";
+import { getStreamItemMessageId, type StreamItem } from "@/types/stream";
 import type { Theme } from "@/styles/theme";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { useIsMobilePanelActive } from "@/mobile-panels/provider";
@@ -183,6 +183,8 @@ function NativeStreamViewport(props: StreamRenderInput & { strategy: StreamStrat
   const listRef = useRef<LegendListRef>(null);
   // LegendList places the rows once, behind a hidden reveal, when the list mounts.
   const [isListPlaced, setIsListPlaced] = useState(false);
+  const [messageJump, setMessageJump] = useState<{ rowId: string } | null>(null);
+  const activeMessageScroll = useRef<Promise<void> | null>(null);
   const isListPlacedRef = useRef(isListPlaced);
   isListPlacedRef.current = isListPlaced;
   const streamViewportMetricsRef = useRef({
@@ -472,9 +474,48 @@ function NativeStreamViewport(props: StreamRenderInput & { strategy: StreamStrat
     };
   }, [clearPendingUserScrollEnd, disposeHistoryStart, evaluateHistoryStart]);
 
+  const cancelMessageJump = useStableEvent(() => {
+    setMessageJump(null);
+    if (activeMessageScroll.current !== null) {
+      activeMessageScroll.current = null;
+      listRef.current?.cancelScroll();
+    }
+  });
+  const scrollToMessage = useStableEvent((messageId: string) => {
+    const row = rows.find((item) => getStreamItemMessageId(item) === messageId);
+    if (!row) return;
+    cancelMessageJump();
+    cancelDisclosureHold();
+    bottomAnchorController.detachByUser();
+    setMessageJump({ rowId: row.id });
+  });
+  useEffect(() => {
+    if (!isActive) cancelMessageJump();
+  }, [cancelMessageJump, isActive]);
+  useEffect(() => {
+    if (!isActive || !isListPlaced || isEndPinned || !messageJump) return;
+    // Initial placement and the native end pin must release the offset before LegendList
+    // takes over. Use the row key so prepending history cannot change the destination.
+    const list = listRef.current;
+    if (!list) return;
+    const scroll = list.scrollToKey({
+      key: messageJump.rowId,
+      animated: false,
+      viewPosition: 0,
+      viewOffset: topOverlayInset,
+    });
+    activeMessageScroll.current = scroll;
+    void scroll.then(() => {
+      if (activeMessageScroll.current === scroll) activeMessageScroll.current = null;
+      return undefined;
+    });
+    setMessageJump(null);
+  }, [isActive, isEndPinned, isListPlaced, messageJump, topOverlayInset]);
+
   useEffect(() => {
     const handle: StreamViewportHandle = {
       scrollToBottom: (reason = "jump-to-bottom") => {
+        cancelMessageJump();
         bottomAnchorController.requestLocalAnchor({
           agentId,
           reason,
@@ -484,6 +525,7 @@ function NativeStreamViewport(props: StreamRenderInput & { strategy: StreamStrat
         bottomAnchorController.prepareForStickyViewportChange();
       },
       holdRow,
+      scrollToMessage,
     };
     viewportRef.current = handle;
     return () => {
@@ -491,7 +533,7 @@ function NativeStreamViewport(props: StreamRenderInput & { strategy: StreamStrat
         viewportRef.current = null;
       }
     };
-  }, [agentId, bottomAnchorController, holdRow, viewportRef]);
+  }, [agentId, bottomAnchorController, cancelMessageJump, holdRow, scrollToMessage, viewportRef]);
 
   // The scroll-to-bottom button shows whenever following would not resume on its own. A detached
   // list resumes only from the end, so the button shows anywhere short of it. While following, the
@@ -591,6 +633,7 @@ function NativeStreamViewport(props: StreamRenderInput & { strategy: StreamStrat
     // keep the hold's quiet frames from ever passing, and a held row that scrolls away would leave
     // no row LegendList may anchor a history page on. The gesture's end decides following.
     cancelDisclosureHold();
+    cancelMessageJump();
     bottomAnchorController.beginUserScroll();
     historyStartPagination.rearm();
     // The reserve follows the gesture. Expanding the buffer here shifted the measured

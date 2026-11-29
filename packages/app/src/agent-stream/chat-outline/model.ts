@@ -1,4 +1,14 @@
 import type { AgentTimelinePromptIndexPayload } from "@getpaseo/client/internal/daemon-client";
+import type { ChatMessageJump } from "@/stores/chat-message-jump-store";
+
+export function selectChatMessageJump(
+  request: ChatMessageJump | null,
+  viewport: { serverId: string; agentId: string; isActive: boolean },
+): ChatMessageJump | null {
+  if (!viewport.isActive || !request) return null;
+  if (request.serverId !== viewport.serverId || request.agentId !== viewport.agentId) return null;
+  return request;
+}
 
 export type ChatOutlinePrompt = AgentTimelinePromptIndexPayload["prompts"][number];
 

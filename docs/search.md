@@ -61,8 +61,8 @@ Each hit carries `epoch` and `seq` plus the ranges the matcher marked. The clien
 (`packages/app/src/command-center/message-search.ts`) walks up to 3 pages per host and publishes
 what each page returned instead of waiting for the last one — a host that needs tens of seconds to
 scan every chat shows its first hits while it keeps scanning. A row opens the chat and leaves a
-jump request in `stores/chat-message-jump-store.ts`; the chat outline consumes it once and scrolls
-to the position. Native has neither chat find nor the jump — it opens the chat.
+jump request in `stores/chat-message-jump-store.ts`. The active chat consumes it once, independently
+of the outline rail. Native and web both jump to the message; chat find remains web-only.
 
 A host that could not scan everything within budget answers with `partial: true`; the client
 surfaces it as a one-line hint under the result list ("some chats were still loading"), so an
