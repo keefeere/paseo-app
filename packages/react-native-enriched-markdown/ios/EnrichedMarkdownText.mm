@@ -13,6 +13,7 @@
 #import "ENRMMarkdownTextView.h"
 #import "ENRMSpoilerOverlayManager.h"
 #import "ENRMSpoilerTapUtils.h"
+#import "ENRMSearchHighlight.h"
 #import "ENRMTailFadeInAnimator.h"
 #import "ENRMTextInteractionUtils.h"
 #import "ENRMTextRenderer.h"
@@ -143,6 +144,8 @@ typedef NS_OPTIONS(NSUInteger, ENRMDirtyFlags) {
   ENRMAtomicSize _lastCommittedSize;
 
   ENRMLatexErrorCoordinator *_latexErrorCoordinator;
+  NSArray<NSValue *> *_textBlockRanges;
+  ENRMSearchHighlightConfig *_searchHighlight;
 }
 
 + (ComponentDescriptorProvider)componentDescriptorProvider
@@ -476,6 +479,7 @@ typedef NS_OPTIONS(NSUInteger, ENRMDirtyFlags) {
       apply:^{
         self->_lastElementMarginBottom = result.lastElementMarginBottom;
         self->_accessibilityInfo = result.accessibilityInfo;
+        self->_textBlockRanges = [result.context.textBlockRanges copy] ?: @[];
         self->_renderedStyleFingerprint = self->_pendingStyleFingerprint;
         [self->_latexErrorCoordinator wireReporters:result.context.mathReporters];
         [self applyRenderedText:result.attributedText];
@@ -607,6 +611,8 @@ typedef NS_OPTIONS(NSUInteger, ENRMDirtyFlags) {
     [_fadeAnimator animateFrom:tailStart to:attributedText.length];
     _previousTextLength = attributedText.length;
   }
+
+  ENRMApplySearchHighlightToSingleTextView(_textView, _textBlockRanges, _searchHighlight, _config);
 }
 
 #if !TARGET_OS_OSX
@@ -814,12 +820,21 @@ typedef NS_OPTIONS(NSUInteger, ENRMDirtyFlags) {
     _dirtyFlags |= ENRMDirtyRender;
   }
 
+  ENRMSearchHighlightConfig *nextSearchHighlight = ENRMSearchHighlightFromProps(newViewProps.highlightRanges);
+  BOOL searchHighlightChanged =
+      (nextSearchHighlight != _searchHighlight) && ![nextSearchHighlight isEqualToConfig:_searchHighlight];
+  if (searchHighlightChanged) {
+    _searchHighlight = nextSearchHighlight;
+  }
+
   if (_dirtyFlags & ENRMDirtyRender) {
     _pendingStyleFingerprint =
         computeStyleFingerprint(newViewProps.markdownStyle) ^ std::hash<bool>{}(newViewProps.allowTrailingMargin);
     NSString *markdownString = [[NSString alloc] initWithUTF8String:newViewProps.markdown.c_str()];
     [self renderMarkdownContent:markdownString];
     _dirtyFlags &= ~ENRMDirtyRender;
+  } else if (searchHighlightChanged) {
+    ENRMApplySearchHighlightToSingleTextView(_textView, _textBlockRanges, _searchHighlight, _config);
   }
 
   [super updateProps:props oldProps:oldProps];
@@ -884,7 +899,10 @@ typedef NS_OPTIONS(NSUInteger, ENRMDirtyFlags) {
   _accessibilityNeedsRebuild = NO;
   [_spoilerManager removeAllOverlays];
   _spoilerManager = nil;
+  _textBlockRanges = nil;
+  _searchHighlight = nil;
   if (_textView != nil) {
+    ENRMClearSearchHighlightOnTextView(_textView);
     ENRMSetAttributedText(_textView, [[NSAttributedString alloc] initWithString:@""]);
     _textView.hidden = YES;
   }

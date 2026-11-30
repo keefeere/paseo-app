@@ -5350,8 +5350,8 @@ export const AgentTimelineSearchResponseMessageSchema = z.object({
 });
 
 /**
- * One hit is one message. `snippet` is the matched block cut around the first hit and
- * `ranges` index into it, so the client marks it without re-searching the transcript.
+ * One hit is one message. `snippet` is the matched block cut around the first hit, `blockIndex`
+ * identifies that block in the message's searchable blocks, and `ranges` index into the full block.
  * `partial` says the scan stopped at its budget, so the app can say "more in this host".
  */
 export const AgentMessagesSearchResponseMessageSchema = z.object({
@@ -5381,6 +5381,9 @@ export const AgentMessagesSearchResponseMessageSchema = z.object({
           }),
         ),
         score: z.number(),
+        // COMPAT(messageSearchBlockIndex): added in v0.18.2, remove optional after 2027-05-30
+        // once daemon floor >= v0.18.2; old daemons omit it and clients fail closed.
+        blockIndex: z.number().int().nonnegative().optional(),
       }),
     ),
     nextCursor: z.number().int().nonnegative().nullable(),

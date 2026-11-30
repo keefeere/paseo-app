@@ -1,6 +1,10 @@
 import { useMemo, useCallback, useRef, useEffect } from 'react';
+import { processColor, type ColorValue, type NativeSyntheticEvent } from 'react-native';
 import EnrichedMarkdownTextNativeComponent from '../EnrichedMarkdownTextNativeComponent';
-import type { MarkdownStyleInternal } from '../EnrichedMarkdownTextNativeComponent';
+import type {
+  HighlightRangesConfigInternal,
+  MarkdownStyleInternal,
+} from '../EnrichedMarkdownTextNativeComponent';
 import EnrichedMarkdownNativeComponent from '../EnrichedMarkdownNativeComponent';
 import {
   isLinkRecognitionEqual,
@@ -22,10 +26,11 @@ import {
   normalizeMenuItem,
   normalizeLegacyBooleanMenuItem,
 } from '../normalizeMenuItem';
-import type { NativeSyntheticEvent } from 'react-native';
 import type { MarkdownStyle, Md4cFlags } from '../types/MarkdownStyle';
 import type {
   EnrichedMarkdownTextProps,
+  HighlightRange,
+  HighlightRangesConfig,
   StreamingConfig,
   ContextMenuItem,
   SelectionMenuConfig,
@@ -46,6 +51,8 @@ import type {
 export type { MarkdownStyle, Md4cFlags };
 export type {
   EnrichedMarkdownTextProps,
+  HighlightRange,
+  HighlightRangesConfig,
   StreamingConfig,
   ContextMenuItem,
   SelectionMenuConfig,
@@ -122,6 +129,71 @@ const buildPluralTemplates = (
   return templates;
 };
 
+const EMPTY_HIGHLIGHT_RANGES: HighlightRangesConfigInternal = {
+  blockText: '',
+  occurrenceIndex: 0,
+  expectedMatchCount: 0,
+  ranges: [],
+};
+
+const normalizeHighlightColor = (
+  color: ColorValue | undefined
+): ColorValue | undefined => {
+  if (color === undefined || color === null) return undefined;
+  const processed = processColor(color);
+  return processed === null || processed === undefined ? undefined : processed;
+};
+
+const normalizeHighlightRanges = (
+  config: HighlightRangesConfig | null | undefined
+): HighlightRangesConfigInternal => {
+  if (!config || !config.ranges.length) return EMPTY_HIGHLIGHT_RANGES;
+  const ranges = config.ranges
+    .filter(
+      (range) =>
+        Number.isInteger(range.start) &&
+        Number.isInteger(range.length) &&
+        range.start >= 0 &&
+        range.length > 0
+    )
+    .map((range) => ({ start: range.start, length: range.length }));
+  if (!ranges.length) return EMPTY_HIGHLIGHT_RANGES;
+  return {
+    blockText: config.blockText ?? '',
+    occurrenceIndex: config.occurrenceIndex ?? 0,
+    expectedMatchCount: config.expectedMatchCount ?? 0,
+    ranges,
+    backgroundColor: normalizeHighlightColor(config.backgroundColor),
+    color: normalizeHighlightColor(config.color),
+  };
+};
+
+const isHighlightRangesEqual = (
+  a: HighlightRangesConfigInternal,
+  b: HighlightRangesConfigInternal
+): boolean => {
+  if (a === b) return true;
+  if (
+    a.blockText !== b.blockText ||
+    a.occurrenceIndex !== b.occurrenceIndex ||
+    a.expectedMatchCount !== b.expectedMatchCount ||
+    a.backgroundColor !== b.backgroundColor ||
+    a.color !== b.color ||
+    a.ranges.length !== b.ranges.length
+  ) {
+    return false;
+  }
+  for (let i = 0; i < a.ranges.length; i++) {
+    if (
+      a.ranges[i]?.start !== b.ranges[i]?.start ||
+      a.ranges[i]?.length !== b.ranges[i]?.length
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
+
 const defaultMd4cFlags: Md4cFlags = {
   underline: false,
   superscript: false,
@@ -170,6 +242,7 @@ export const EnrichedMarkdownText = ({
   writingDirection = 'first-strong',
   numberOfLines,
   ellipsizeMode,
+  highlightRanges,
   renderers: _renderers,
   ...rest
 }: EnrichedMarkdownTextProps) => {
@@ -414,6 +487,17 @@ export const EnrichedMarkdownText = ({
     [accessibilityLabels]
   );
 
+  const highlightRangesRef = useRef<HighlightRangesConfigInternal>(
+    EMPTY_HIGHLIGHT_RANGES
+  );
+  const nativeHighlightRanges = useMemo(() => {
+    const next = normalizeHighlightRanges(highlightRanges);
+    if (!isHighlightRangesEqual(highlightRangesRef.current, next)) {
+      highlightRangesRef.current = next;
+    }
+    return highlightRangesRef.current;
+  }, [highlightRanges]);
+
   const sharedProps = {
     markdown,
     linkRecognition: nativeLinkRecognition,
@@ -455,6 +539,7 @@ export const EnrichedMarkdownText = ({
     writingDirection,
     numberOfLines,
     ellipsizeMode,
+    highlightRanges: nativeHighlightRanges,
     ...rest,
   };
 

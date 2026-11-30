@@ -283,3 +283,83 @@ it("indexes a digit-only token without matching every digit-containing word", as
   );
   expect(result.hits.map((hit) => hit.seq)).toEqual([1]);
 });
+
+it("reports blockIndex provenance for multi-block markdown, repeat blocks, code, and entities", async () => {
+  const markdown = [
+    "Intro paragraph with generic text.",
+    "",
+    "Repeated line about **widgets** &amp; `gadgets`.",
+    "",
+    "```ts",
+    "const uniqueToken = 42;",
+    "```",
+    "",
+    "Repeated line about **widgets** &amp; `gadgets` — plus рендерінг.",
+  ].join("\n");
+
+  const codeFuzzy = await searchAgentMessages(
+    rows([{ type: "assistant_message", text: markdown }]),
+    "uniqueToken",
+  );
+  expect(codeFuzzy.hits).toHaveLength(1);
+  expect(codeFuzzy.hits[0]?.blockIndex).toBe(2);
+  expect(codeFuzzy.hits[0]?.ranges).toEqual([{ start: 6, length: 11 }]);
+
+  const repeatFuzzy = await searchAgentMessages(
+    rows([{ type: "assistant_message", text: markdown }]),
+    "widgets рендер",
+  );
+  expect(repeatFuzzy.hits).toHaveLength(1);
+  expect(repeatFuzzy.hits[0]?.blockIndex).toBe(3);
+
+  const exactCode = await searchAgentMessages(
+    rows([{ type: "assistant_message", text: markdown }]),
+    "uniqueToken = 42",
+    { mode: "exact" },
+  );
+  expect(exactCode.hits).toHaveLength(1);
+  expect(exactCode.hits[0]?.blockIndex).toBe(2);
+  expect(exactCode.hits[0]?.ranges).toEqual([{ start: 6, length: 16 }]);
+
+  const userHit = await searchAgentMessages(
+    rows([{ type: "user_message", text: "User asks about gadgets" }]),
+    "gadgets",
+  );
+  expect(userHit.hits).toHaveLength(1);
+  expect(userHit.hits[0]?.blockIndex).toBe(0);
+});
+
+it("reports blockIndex consistently across paginated/limited exact and fuzzy searches", async () => {
+  const source: AgentTimelineRow[] = [
+    {
+      seq: 1,
+      timestamp: "2026-09-12T00:00:00Z",
+      turnId: "t1",
+      item: { type: "assistant_message", text: "First\n\nSecond alpha" },
+    },
+    {
+      seq: 2,
+      timestamp: "2026-09-12T00:00:01Z",
+      turnId: "t2",
+      item: { type: "assistant_message", text: "First\n\nSecond\n\nThird alpha" },
+    },
+    {
+      seq: 3,
+      timestamp: "2026-09-12T00:00:02Z",
+      turnId: "t3",
+      item: { type: "assistant_message", text: "Alpha first" },
+    },
+  ];
+
+  const exactLimited = await searchAgentMessages(source, "alpha", { mode: "exact", limit: 2 });
+  expect(exactLimited.hits.map((hit) => [hit.seq, hit.blockIndex])).toEqual([
+    [3, 0],
+    [2, 2],
+  ]);
+
+  const fuzzyAll = await searchAgentMessages(source, "alpha", { limit: 3 });
+  const bySeq = new Map(fuzzyAll.hits.map((hit) => [hit.seq, hit.blockIndex]));
+  expect(bySeq.get(1)).toBe(1);
+  expect(bySeq.get(2)).toBe(2);
+  expect(bySeq.get(3)).toBe(0);
+});

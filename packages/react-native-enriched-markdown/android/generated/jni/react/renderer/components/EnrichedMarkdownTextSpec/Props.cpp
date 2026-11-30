@@ -48,7 +48,8 @@ EnrichedMarkdownProps::EnrichedMarkdownProps(
     lineBreakStrategyIOS(convertRawProp(context, rawProps, "lineBreakStrategyIOS", sourceProps.lineBreakStrategyIOS, {std::string{"none"}})),
     writingDirection(convertRawProp(context, rawProps, "writingDirection", sourceProps.writingDirection, {std::string{"first-strong"}})),
     numberOfLines(convertRawProp(context, rawProps, "numberOfLines", sourceProps.numberOfLines, {0})),
-    ellipsizeMode(convertRawProp(context, rawProps, "ellipsizeMode", sourceProps.ellipsizeMode, {std::string{"tail"}})) {}
+    ellipsizeMode(convertRawProp(context, rawProps, "ellipsizeMode", sourceProps.ellipsizeMode, {std::string{"tail"}})),
+    highlightRanges(convertRawProp(context, rawProps, "highlightRanges", sourceProps.highlightRanges, {})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName EnrichedMarkdownProps::getDiffPropsImplementationTarget() const {
@@ -184,6 +185,10 @@ folly::dynamic EnrichedMarkdownProps::getDiffProps(
     
   if (ellipsizeMode != oldProps->ellipsizeMode) {
     result["ellipsizeMode"] = ellipsizeMode;
+  }
+    
+  if (highlightRanges != oldProps->highlightRanges) {
+    result["highlightRanges"] = toDynamic(highlightRanges);
   }
   return result;
 }
@@ -366,7 +371,8 @@ EnrichedMarkdownTextProps::EnrichedMarkdownTextProps(
     lineBreakStrategyIOS(convertRawProp(context, rawProps, "lineBreakStrategyIOS", sourceProps.lineBreakStrategyIOS, {std::string{"none"}})),
     writingDirection(convertRawProp(context, rawProps, "writingDirection", sourceProps.writingDirection, {std::string{"first-strong"}})),
     numberOfLines(convertRawProp(context, rawProps, "numberOfLines", sourceProps.numberOfLines, {0})),
-    ellipsizeMode(convertRawProp(context, rawProps, "ellipsizeMode", sourceProps.ellipsizeMode, {std::string{"tail"}})) {}
+    ellipsizeMode(convertRawProp(context, rawProps, "ellipsizeMode", sourceProps.ellipsizeMode, {std::string{"tail"}})),
+    highlightRanges(convertRawProp(context, rawProps, "highlightRanges", sourceProps.highlightRanges, {})) {}
     
 #ifdef RN_SERIALIZABLE_STATE
 ComponentName EnrichedMarkdownTextProps::getDiffPropsImplementationTarget() const {
@@ -502,6 +508,10 @@ folly::dynamic EnrichedMarkdownTextProps::getDiffProps(
     
   if (ellipsizeMode != oldProps->ellipsizeMode) {
     result["ellipsizeMode"] = ellipsizeMode;
+  }
+    
+  if (highlightRanges != oldProps->highlightRanges) {
+    result["highlightRanges"] = toDynamic(highlightRanges);
   }
   return result;
 }

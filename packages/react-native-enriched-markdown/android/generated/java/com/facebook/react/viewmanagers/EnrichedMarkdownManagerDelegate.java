@@ -116,6 +116,9 @@ public class EnrichedMarkdownManagerDelegate<T extends View, U extends BaseViewM
       case "ellipsizeMode":
         mViewManager.setEllipsizeMode(view, value == null ? "tail" : (String) value);
         break;
+      case "highlightRanges":
+        mViewManager.setHighlightRanges(view, (ReadableMap) value);
+        break;
       default:
         super.setProperty(view, propName, value);
     }

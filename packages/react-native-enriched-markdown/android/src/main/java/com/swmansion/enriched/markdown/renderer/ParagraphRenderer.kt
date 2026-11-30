@@ -24,7 +24,11 @@ class ParagraphRenderer(
 
     // Inside a list, render tight with a single newline - lists own their item spacing.
     if (context.listDepth > 0) {
+      val listStart = builder.length
       factory.renderChildren(node, builder, onLinkPress, onLinkLongPress)
+      if (builder.length > listStart && !node.containsBlockImage()) {
+        factory.registerTextBlockRange(listStart, builder.length)
+      }
       builder.append("\n")
       return
     }
@@ -38,10 +42,16 @@ class ParagraphRenderer(
     // marginTop 0, so the gap before it comes from the preceding paragraph's marginBottom).
     if (context.blockquoteDepth > 0) {
       factory.renderChildren(node, builder, onLinkPress, onLinkLongPress)
-      if (builder.length > start) {
-        val marginTop = if (node.containsBlockImage()) config.style.imageStyle.marginTop else style.marginTop
+      val contentEnd = builder.length
+      if (contentEnd > start) {
+        val hasBlockImage = node.containsBlockImage()
+        val marginTop = if (hasBlockImage) config.style.imageStyle.marginTop else style.marginTop
         applyMarginTop(builder, start, marginTop)
-        val marginBottom = if (node.containsBlockImage()) config.style.imageStyle.marginBottom else style.marginBottom
+        val shift = if (marginTop > 0f) 1 else 0
+        if (!hasBlockImage) {
+          factory.registerTextBlockRange(start + shift, contentEnd + shift)
+        }
+        val marginBottom = if (hasBlockImage) config.style.imageStyle.marginBottom else style.marginBottom
         applyMarginBottom(builder, marginBottom)
       }
       return
@@ -54,8 +64,15 @@ class ParagraphRenderer(
       context.popBlockStyle()
     }
 
-    if (builder.length > start) {
+    val contentEnd = builder.length
+    if (contentEnd > start) {
+      val hasBlockImage = node.containsBlockImage()
+      val marginTop = if (hasBlockImage) config.style.imageStyle.marginTop else style.marginTop
       builder.applySpans(node, style, start)
+      val shift = if (marginTop > 0f) 1 else 0
+      if (!hasBlockImage) {
+        factory.registerTextBlockRange(start + shift, contentEnd + shift)
+      }
     }
   }
 

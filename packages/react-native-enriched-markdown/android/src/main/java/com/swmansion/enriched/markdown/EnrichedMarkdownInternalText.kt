@@ -31,6 +31,7 @@ class EnrichedMarkdownInternalText
     BlockSegmentView,
     SpoilerCapable {
     var lastElementMarginBottom: Float = 0f
+    var textBlockRanges: List<IntRange> = emptyList()
 
     private val checkboxTouchHelper = CheckboxTouchHelper(this)
 

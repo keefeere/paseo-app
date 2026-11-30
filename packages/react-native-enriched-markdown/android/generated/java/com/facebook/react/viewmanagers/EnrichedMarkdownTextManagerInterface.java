@@ -46,4 +46,5 @@ public interface EnrichedMarkdownTextManagerInterface<T extends View> extends Vi
   void setWritingDirection(T view, @Nullable String value);
   void setNumberOfLines(T view, int value);
   void setEllipsizeMode(T view, @Nullable String value);
+  void setHighlightRanges(T view, @Nullable ReadableMap value);
 }

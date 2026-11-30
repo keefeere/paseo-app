@@ -19,7 +19,11 @@
   // Synthetic wrapper around tight list item inlines (see wrapListItemInlineRuns
   // in MD4CParser) — render transparently, the list owns spacing and layout.
   if ([node.attributes[@"tight"] boolValue]) {
+    NSUInteger tightStart = output.length;
     [_rendererFactory renderChildrenOfNode:node into:output context:context];
+    if (output.length > tightStart) {
+      [context registerTextBlockRange:NSMakeRange(tightStart, output.length - tightStart)];
+    }
     return;
   }
 
@@ -72,6 +76,10 @@
   if (shouldApplyMargin && contentStart != 1) {
     NSUInteger inserted = applyParagraphSpacingBefore(output, range, marginTop);
     start += inserted;
+  }
+
+  if (!isBlockImage) {
+    [context registerTextBlockRange:NSMakeRange(start, range.length)];
   }
 
   CGFloat marginBottom = 0;

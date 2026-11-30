@@ -9440,6 +9440,7 @@ export class Session {
               snippet: hit.snippet,
               ranges: hit.ranges,
               score: hit.score,
+              blockIndex: hit.blockIndex,
             })),
           );
         }

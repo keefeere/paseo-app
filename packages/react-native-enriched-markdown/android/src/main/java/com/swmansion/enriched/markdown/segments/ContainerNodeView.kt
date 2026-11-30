@@ -30,6 +30,8 @@ open class ContainerNodeView(
   protected val segmentViews = mutableListOf<View>()
   protected val segmentSignatures = mutableListOf<Long>()
 
+  internal fun currentSegmentViews(): List<View> = segmentViews
+
   protected lateinit var segmentViewFactory: SegmentViewFactory
 
   protected var trailingMarginEnabled: Boolean = false

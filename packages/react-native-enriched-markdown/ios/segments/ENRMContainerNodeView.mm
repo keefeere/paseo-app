@@ -17,6 +17,11 @@
   NSMutableArray<NSNumber *> *_segmentSignatures;
 }
 
+- (NSArray<RCTUIView *> *)segmentViews
+{
+  return _segmentViews;
+}
+
 - (instancetype)initWithFrame:(CGRect)frame
 {
   if (self = [super initWithFrame:frame]) {

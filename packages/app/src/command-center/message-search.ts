@@ -26,6 +26,7 @@ export interface MessageSearchHit {
   snippet: string;
   ranges: { start: number; length: number }[];
   score: number;
+  blockIndex?: number;
 }
 
 function withHostIdentity(

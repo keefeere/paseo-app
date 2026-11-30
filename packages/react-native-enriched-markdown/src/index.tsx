@@ -9,6 +9,8 @@ export type { LinkPillContent } from './types/MarkdownTextProps';
 export type {
   LinkContextMenuItem,
   LinkRecognition,
+  HighlightRange,
+  HighlightRangesConfig,
 } from './types/MarkdownTextProps';
 export { default as EnrichedMarkdownText } from './native/EnrichedMarkdownText';
 export type {

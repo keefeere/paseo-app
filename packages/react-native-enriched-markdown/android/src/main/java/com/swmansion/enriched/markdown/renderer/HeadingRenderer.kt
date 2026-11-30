@@ -74,6 +74,8 @@ class HeadingRenderer(
       }
 
       applyMarginTop(builder, start, headingStyle.marginTop)
+      val shift = if (headingStyle.marginTop > 0f) 1 else 0
+      factory.registerTextBlockRange(start + shift, end + shift)
       applyMarginBottom(builder, headingStyle.marginBottom)
     }
   }

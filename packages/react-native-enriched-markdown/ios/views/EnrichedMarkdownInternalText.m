@@ -8,6 +8,7 @@
 #import "MarkdownAccessibilityElementBuilder.h"
 #import "MarkdownExtractor.h"
 #import "PasteboardUtils.h"
+#import "RenderContext.h"
 #import "RuntimeKeys.h"
 #include <TargetConditionals.h>
 
@@ -23,10 +24,12 @@
 #endif
   BOOL _accessibilityNeedsRebuild;
   ENRMSpoilerOverlayManager *_spoilerManager;
+  NSArray<NSValue *> *_textBlockRanges;
 }
 
 @synthesize textView = _textView;
 @synthesize spoilerManager = _spoilerManager;
+@synthesize textBlockRanges = _textBlockRanges;
 
 - (instancetype)initWithConfig:(StyleConfig *)config
 {
@@ -90,6 +93,7 @@
 
   _accessibilityElements = nil;
   _accessibilityNeedsRebuild = YES;
+  _textBlockRanges = [context.textBlockRanges copy] ?: @[];
 
   ENRMSetAttributedText(_textView, text);
 

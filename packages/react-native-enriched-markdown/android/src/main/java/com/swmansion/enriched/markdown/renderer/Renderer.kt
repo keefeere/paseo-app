@@ -15,6 +15,7 @@ class Renderer {
   private var cachedOnLatexError: LatexErrorReporter? = null
 
   private val collectedImageSpans = mutableListOf<ImageSpan>()
+  private var recordedTextBlockRanges: List<IntRange> = emptyList()
   private var lastElementMarginBottom: Float = 0f
 
   fun configure(
@@ -84,6 +85,7 @@ class Renderer {
     removeTrailingMargin(builder)
     block?.postProcess(builder)
     factory.flushDeferredSpans(builder)
+    recordedTextBlockRanges = factory.getRecordedTextBlockRanges()
 
     return builder
   }
@@ -117,6 +119,8 @@ class Renderer {
    * and can be used in MeasurementStore to adjust the measured height.
    */
   fun getLastElementMarginBottom(): Float = lastElementMarginBottom
+
+  fun getTextBlockRanges(): List<IntRange> = recordedTextBlockRanges
 
   /**
    * Internal helper used by the Factory's lambda to collect spans.

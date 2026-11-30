@@ -58,6 +58,14 @@ typedef void (^TableLinkPressBlock)(NSString *url);
 
 - (void)animateNewRowsFromPreviousCount:(NSUInteger)previousRowCount duration:(NSTimeInterval)duration;
 
+- (NSArray<NSArray<NSString *> *> *)cellRenderedStrings;
+- (void)applySearchHighlightAtRow:(NSInteger)row
+                              col:(NSInteger)col
+                           ranges:(nullable NSArray<NSValue *> *)ranges
+                  backgroundColor:(nullable RCTUIColor *)backgroundColor
+                  foregroundColor:(nullable RCTUIColor *)foregroundColor;
+- (void)clearSearchHighlight;
+
 @end
 
 NS_ASSUME_NONNULL_END

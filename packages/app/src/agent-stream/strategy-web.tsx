@@ -16,7 +16,7 @@ import {
   type Virtualizer,
 } from "@tanstack/react-virtual";
 import { flushSync } from "react-dom";
-import { withUnistyles } from "react-native-unistyles";
+import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { LoadingState } from "@/components/ui/loading-state";
@@ -41,6 +41,10 @@ import {
   type HistoryStartSettleScheduler,
 } from "./history-start-settle-scheduler";
 import { useChatFindSelectedMessageId } from "@/agent-stream/chat-find";
+import {
+  useSearchHighlight,
+  useSearchHighlightSelectedMessageId,
+} from "@/agent-stream/search-highlight";
 import { CHAT_COLUMN_BASE_GUTTER, resolveChatColumnGutters } from "@/chat-rail/gutters";
 import { useScrollToMessage } from "./use-scroll-to-message.web";
 
@@ -50,6 +54,7 @@ interface CreateWebStreamStrategyInput {
 
 type ScrollBehaviorLike = "auto" | "smooth";
 
+let nextSearchHighlightId = 0;
 const WEB_BOTTOM_SETTLE_TIMEOUT_MS = 200;
 const USER_SCROLL_DELTA_EPSILON = 1;
 const BOTTOM_OVERSCROLL_TOLERANCE_PX = 2;
@@ -67,6 +72,10 @@ const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 const foregroundMutedColorMapping = (theme: Theme) => ({
   color: theme.colors.foregroundMuted,
 });
+
+const styles = StyleSheet.create((theme) => ({
+  searchHighlight: { backgroundColor: theme.colors.statusWarning, color: theme.colors.surface0 },
+}));
 
 const historyStartSlotStyle: CSSProperties = {
   display: "flex",
@@ -545,6 +554,18 @@ function WebStreamViewport(props: StreamRenderInput & { isMobileBreakpoint: bool
     );
     return indexes.length > 0 ? indexes : null;
   }, [chatFindMessageId, segments.historyVirtualized]);
+  // A search jump landed on a message; keep every block row of it mounted and mark the
+  // matched spans, the same way chat find does for the occurrence it selected.
+  const searchHighlightMessageId = useSearchHighlightSelectedMessageId();
+  const searchHighlightRowIndexes = useMemo(() => {
+    if (!searchHighlightMessageId) return null;
+    const indexes = segments.historyVirtualized.flatMap((item, index) =>
+      getStreamItemMessageId(item) === searchHighlightMessageId ? [index] : [],
+    );
+    return indexes.length > 0 ? indexes : null;
+  }, [searchHighlightMessageId, segments.historyVirtualized]);
+  const [searchHighlightName] = useState(() => `paseo-search-highlight-${++nextSearchHighlightId}`);
+  useSearchHighlight({ rootRef: scrollContainerRef, highlightName: searchHighlightName });
   const rowVirtualizerRef = useRef<Virtualizer<HTMLElement, Element> | null>(null);
   const rangeExtractor = useCallback(
     (range: VirtualRange): number[] => {
@@ -596,12 +617,14 @@ function WebStreamViewport(props: StreamRenderInput & { isMobileBreakpoint: bool
         ...new Set([
           ...defaultRangeExtractor(visibleRange),
           ...(chatFindRowIndexes ?? []),
+          ...(searchHighlightRowIndexes ?? []),
           ...(anchorIndex < 0 ? [] : [anchorIndex]),
         ]),
       ].sort((left, right) => left - right);
     },
     [
       chatFindRowIndexes,
+      searchHighlightRowIndexes,
       rangeProjectionEpoch,
       readingAnchor,
       segments.historyVirtualized,
@@ -1674,6 +1697,7 @@ function WebStreamViewport(props: StreamRenderInput & { isMobileBreakpoint: bool
 
   return (
     <div style={viewportStyle} data-window-content>
+      <style>{`::highlight(${searchHighlightName}) { background-color: ${styles.searchHighlight.backgroundColor}; color: ${styles.searchHighlight.color}; }`}</style>
       <div
         ref={handleScrollContainerRef}
         // Let clicks focus the feed for browser keyboard scrolling without adding a Tab stop.

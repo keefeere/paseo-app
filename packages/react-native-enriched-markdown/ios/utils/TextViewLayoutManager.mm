@@ -2,6 +2,7 @@
 #import "BlockquoteBorder.h"
 #import "CodeBackground.h"
 #import "CodeBlockBackground.h"
+#import "ENRMSearchHighlight.h"
 #import "ListMarkerDrawer.h"
 #import "RuntimeKeys.h"
 #import "StyleConfig.h"
@@ -37,11 +38,64 @@
   CodeBlockBackground *codeBlockBg = [self getCodeBlockBackgroundWithConfig:config];
   [codeBlockBg drawBackgroundsForGlyphRange:glyphsToShow layoutManager:self textContainer:textContainer atPoint:origin];
 
+  // Draw transient programmatic search highlights above inline/block code backgrounds and below glyphs.
+  [self drawSearchHighlightsForGlyphRange:glyphsToShow textContainer:textContainer atPoint:origin];
+
   BlockquoteBorder *quoteBorder = [self getBlockquoteBorderWithConfig:config];
   [quoteBorder drawBordersForGlyphRange:glyphsToShow layoutManager:self textContainer:textContainer atPoint:origin];
 
   ListMarkerDrawer *markerDrawer = [self getListMarkerDrawerWithConfig:config];
   [markerDrawer drawMarkersForGlyphRange:glyphsToShow layoutManager:self textContainer:textContainer atPoint:origin];
+}
+
+- (void)drawSearchHighlightsForGlyphRange:(NSRange)glyphsToShow
+                            textContainer:(NSTextContainer *)textContainer
+                                  atPoint:(CGPoint)origin
+{
+  NSRange charRange = [self characterRangeForGlyphRange:glyphsToShow actualGlyphRange:NULL];
+  if (charRange.location == NSNotFound || charRange.length == 0) {
+    return;
+  }
+
+  NSUInteger cursor = charRange.location;
+  NSUInteger end = NSMaxRange(charRange);
+  while (cursor < end) {
+    NSRange effectiveRange = NSMakeRange(0, 0);
+    id value = [self temporaryAttribute:ENRMSearchHighlightBackgroundAttributeName
+                       atCharacterIndex:cursor
+                  longestEffectiveRange:&effectiveRange
+                                inRange:charRange];
+    if (effectiveRange.length == 0) {
+      break;
+    }
+    if ([value isKindOfClass:[RCTUIColor class]]) {
+      RCTUIColor *bgColor = (RCTUIColor *)value;
+      NSRange highlightGlyphs = [self glyphRangeForCharacterRange:effectiveRange actualCharacterRange:NULL];
+      if (highlightGlyphs.location != NSNotFound && highlightGlyphs.length > 0) {
+        [bgColor setFill];
+        [self enumerateEnclosingRectsForGlyphRange:highlightGlyphs
+                          withinSelectedGlyphRange:NSMakeRange(NSNotFound, 0)
+                                   inTextContainer:textContainer
+                                        usingBlock:^(CGRect rect, BOOL *stop) {
+                                          if (CGRectIsEmpty(rect)) {
+                                            return;
+                                          }
+                                          CGRect drawRect = CGRectOffset(rect, origin.x, origin.y);
+#if !TARGET_OS_OSX
+                                          UIBezierPath *path = [UIBezierPath bezierPathWithRoundedRect:drawRect
+                                                                                          cornerRadius:3.0];
+                                          [path fill];
+#else
+                                          NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:drawRect
+                                                                                               xRadius:3.0
+                                                                                               yRadius:3.0];
+                                          [path fill];
+#endif
+                                        }];
+      }
+    }
+    cursor = NSMaxRange(effectiveRange);
+  }
 }
 
 #pragma mark - Decoration baseline correction

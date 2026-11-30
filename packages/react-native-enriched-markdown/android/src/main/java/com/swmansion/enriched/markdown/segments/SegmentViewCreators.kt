@@ -99,6 +99,7 @@ object SegmentViewCreators {
         justificationMode = Layout.JUSTIFICATION_MODE_INTER_WORD
       }
       lastElementMarginBottom = segment.lastElementMarginBottom
+      textBlockRanges = segment.textBlockRanges
       applyStyledText(segment.styledText)
       segment.imageSpans.forEach { it.registerTextView(this) }
 
@@ -123,6 +124,7 @@ object SegmentViewCreators {
     segment: RenderedSegment.Text,
   ) {
     view.lastElementMarginBottom = segment.lastElementMarginBottom
+    view.textBlockRanges = segment.textBlockRanges
     view.applyStyledText(segment.styledText)
     segment.imageSpans.forEach { it.registerTextView(view) }
   }

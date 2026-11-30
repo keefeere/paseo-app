@@ -19,6 +19,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.core.view.ViewCompat
 import com.swmansion.enriched.markdown.accessibility.AccessibilityLabels
 import com.swmansion.enriched.markdown.parser.MarkdownASTNode
@@ -28,6 +29,7 @@ import com.swmansion.enriched.markdown.spans.ImageSpan
 import com.swmansion.enriched.markdown.spans.LinkPillSpan
 import com.swmansion.enriched.markdown.styles.StyleConfig
 import com.swmansion.enriched.markdown.styles.TableStyle
+import com.swmansion.enriched.markdown.utils.common.clearSearchHighlightsOnTextView
 import com.swmansion.enriched.markdown.utils.common.findEnrichedMarkdownAncestor
 import com.swmansion.enriched.markdown.utils.common.layout.isLayoutRTL
 import com.swmansion.enriched.markdown.utils.common.serialization.MarkdownASTSerializer
@@ -108,7 +110,14 @@ class TableContainerView(
   }
 
   private var rows: List<List<TableCellData>> = emptyList()
+  private val cellTextViews = mutableListOf<TextView>()
   private var columnCount = 0
+
+  internal fun currentCellTextViews(): List<TextView> = cellTextViews
+
+  fun clearSearchHighlight() {
+    cellTextViews.forEach { clearSearchHighlightsOnTextView(it) }
+  }
   private var columnWidths = emptyList<Float>()
   private var rowHeights = emptyList<Float>()
   private var totalTableWidth = 0f
@@ -181,6 +190,7 @@ class TableContainerView(
 
   private fun renderGrid() {
     gridContainer.removeAllViews()
+    cellTextViews.clear()
     gridContainer.configure(totalTableWidth, totalTableHeight, tableStyle)
 
     var yOffset = 0f
@@ -293,6 +303,7 @@ class TableContainerView(
       }
     val horizontalPadding = tableStyle.cellPaddingHorizontal
     val verticalPadding = tableStyle.cellPaddingVertical
+    cellTextViews.add(cellTextView)
     container.addView(
       cellTextView,
       LayoutParams(

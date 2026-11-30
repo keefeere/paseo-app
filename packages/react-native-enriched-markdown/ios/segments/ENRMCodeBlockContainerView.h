@@ -53,6 +53,14 @@ typedef void (^ENRMCodeBlockPressBlock)(NSString *code, NSString *language);
 // Bridges a whole-block tap (not the copy button) up to the JS onCodeBlockPress event.
 @property (nonatomic, copy, nullable) ENRMCodeBlockPressBlock onCodeBlockPress;
 
+// Current plain code string rendered in this block.
+@property (nonatomic, copy, readonly, nullable) NSString *cachedCode;
+
+// Applies or clears transient visual search-highlight ranges without mutating code text or copy output.
+- (void)applySearchHighlightRanges:(nullable NSArray<NSValue *> *)ranges
+                   backgroundColor:(nullable RCTUIColor *)backgroundColor
+                   foregroundColor:(nullable RCTUIColor *)foregroundColor;
+
 @end
 
 NS_ASSUME_NONNULL_END

@@ -32,6 +32,7 @@
 #import "ENRMSpoilerCapable.h"
 #import "ENRMSpoilerOverlayView.h"
 #import "ENRMSpoilerTapUtils.h"
+#import "ENRMSearchHighlight.h"
 #import "EnrichedMarkdownInternalText.h"
 #import "FontScaleObserver.h"
 #import "FontUtils.h"
@@ -154,6 +155,7 @@ static char kENRMSegmentFadeAnimatorKey;
   NSWritingDirection _resolvedLayoutDirection;
 
   ENRMAtomicSize _lastCommittedSize;
+  ENRMSearchHighlightConfig *_searchHighlight;
 }
 
 + (ComponentDescriptorProvider)componentDescriptorProvider
@@ -921,6 +923,8 @@ static char kENRMSegmentFadeAnimatorKey;
       }
     }
   }
+
+  ENRMApplySearchHighlightToSegmentViews(_segmentViews, _searchHighlight, _config);
 }
 
 - (void)configureTextView:(EnrichedMarkdownInternalText *)view withRenderedSegment:(ENRMRenderResult *)segment
@@ -1319,12 +1323,21 @@ static char kENRMSegmentFadeAnimatorKey;
     [self pushWritingDirectionToTableSegments];
   }
 
+  ENRMSearchHighlightConfig *nextSearchHighlight = ENRMSearchHighlightFromProps(newViewProps.highlightRanges);
+  BOOL searchHighlightChanged =
+      (nextSearchHighlight != _searchHighlight) && ![nextSearchHighlight isEqualToConfig:_searchHighlight];
+  if (searchHighlightChanged) {
+    _searchHighlight = nextSearchHighlight;
+  }
+
   if (_dirtyFlags & ENRMDirtyRender) {
     _pendingStyleFingerprint =
         computeStyleFingerprint(newViewProps.markdownStyle) ^ std::hash<bool>{}(newViewProps.allowTrailingMargin);
     NSString *markdownString = [[NSString alloc] initWithUTF8String:newViewProps.markdown.c_str()];
     [self renderMarkdownContent:markdownString];
     _dirtyFlags &= ~ENRMDirtyRender;
+  } else if (searchHighlightChanged) {
+    ENRMApplySearchHighlightToSegmentViews(_segmentViews, _searchHighlight, _config);
   }
 
   [super updateProps:props oldProps:oldProps];
@@ -1395,6 +1408,7 @@ static char kENRMSegmentFadeAnimatorKey;
   _accessibilityLabels = nil;
   _spoilerOverlay =
       ENRMSpoilerOverlayFromString([[NSString alloc] initWithUTF8String:resetProps->spoilerOverlay.c_str()]);
+  _searchHighlight = nil;
   _dirtyFlags = ENRMDirtyNone;
 
   [super prepareForRecycle];

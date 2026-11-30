@@ -53,6 +53,7 @@
     return;
 
   NSRange contentRange = NSMakeRange(contentStart, contentEnd - contentStart);
+  [context registerTextBlockRange:contentRange];
 
   ENRMApplyCodeBlockTextAttributes(output, contentRange, _config);
 

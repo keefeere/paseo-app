@@ -161,6 +161,9 @@ static BOOL ENRMColorIsDark(RCTUIColor *color)
 // Laid-out content width, for the horizontal scroll extent. Free once the
 // cached stack exists; no separate measurement pass.
 @property (nonatomic, readonly) CGFloat usedWidth;
+- (void)applySearchHighlightRanges:(nullable NSArray<NSValue *> *)ranges
+                   backgroundColor:(nullable RCTUIColor *)backgroundColor
+                   foregroundColor:(nullable RCTUIColor *)foregroundColor;
 #if TARGET_OS_OSX
 @property (nonatomic, copy, nullable) NSMenu * (^menuProvider)(void);
 #endif
@@ -170,6 +173,9 @@ static BOOL ENRMColorIsDark(RCTUIColor *color)
   NSTextStorage *_textStorage;
   NSLayoutManager *_layoutManager;
   NSTextContainer *_textContainer;
+  NSArray<NSValue *> *_highlightRanges;
+  RCTUIColor *_highlightBackgroundColor;
+  RCTUIColor *_highlightForegroundColor;
 }
 
 #if TARGET_OS_OSX
@@ -202,6 +208,49 @@ static BOOL ENRMColorIsDark(RCTUIColor *color)
   [_layoutManager addTextContainer:_textContainer];
   [_textStorage addLayoutManager:_layoutManager];
   [_layoutManager ensureLayoutForTextContainer:_textContainer];
+  [self syncTemporaryHighlights];
+}
+
+- (void)syncTemporaryHighlights
+{
+  if (!_layoutManager || !_textStorage || _textStorage.length == 0) {
+    return;
+  }
+  NSRange fullRange = NSMakeRange(0, _textStorage.length);
+  [_layoutManager removeTemporaryAttribute:NSBackgroundColorAttributeName forCharacterRange:fullRange];
+  [_layoutManager removeTemporaryAttribute:NSForegroundColorAttributeName forCharacterRange:fullRange];
+
+  if (_highlightRanges.count > 0 && _highlightBackgroundColor) {
+    for (NSValue *val in _highlightRanges) {
+      NSRange range = val.rangeValue;
+      if (range.length == 0 || range.location >= _textStorage.length) {
+        continue;
+      }
+      NSRange clamped = NSIntersectionRange(range, fullRange);
+      if (clamped.length == 0) {
+        continue;
+      }
+      [_layoutManager addTemporaryAttribute:NSBackgroundColorAttributeName
+                                      value:_highlightBackgroundColor
+                          forCharacterRange:clamped];
+      if (_highlightForegroundColor) {
+        [_layoutManager addTemporaryAttribute:NSForegroundColorAttributeName
+                                        value:_highlightForegroundColor
+                            forCharacterRange:clamped];
+      }
+    }
+  }
+  ENRMSetNeedsDisplay(self);
+}
+
+- (void)applySearchHighlightRanges:(nullable NSArray<NSValue *> *)ranges
+                   backgroundColor:(nullable RCTUIColor *)backgroundColor
+                   foregroundColor:(nullable RCTUIColor *)foregroundColor
+{
+  _highlightRanges = [ranges copy];
+  _highlightBackgroundColor = backgroundColor;
+  _highlightForegroundColor = foregroundColor;
+  [self syncTemporaryHighlights];
 }
 
 - (CGFloat)usedWidth
@@ -221,6 +270,7 @@ static BOOL ENRMColorIsDark(RCTUIColor *color)
   // off-screen lines. The rect is in view space, the layout in container space.
   CGRect boundingRect = CGRectOffset(rect, -self.textOrigin.x, -self.textOrigin.y);
   NSRange glyphRange = [_layoutManager glyphRangeForBoundingRect:boundingRect inTextContainer:_textContainer];
+  [_layoutManager drawBackgroundForGlyphRange:glyphRange atPoint:self.textOrigin];
   [_layoutManager drawGlyphsForGlyphRange:glyphRange atPoint:self.textOrigin];
 }
 
@@ -256,6 +306,20 @@ static BOOL ENRMColorIsDark(RCTUIColor *color)
 + (CGFloat)headerCopyBandHeightForConfig:(StyleConfig *)config
 {
   return ENRMCodeBlockContentInset(config) + ENRMCodeBlockHeaderLabelLineHeight(ENRMCodeBlockHeaderFont(config));
+}
+
+- (nullable NSString *)cachedCode
+{
+  return _cachedCode;
+}
+
+- (void)applySearchHighlightRanges:(nullable NSArray<NSValue *> *)ranges
+                   backgroundColor:(nullable RCTUIColor *)backgroundColor
+                   foregroundColor:(nullable RCTUIColor *)foregroundColor
+{
+  [_codeContentView applySearchHighlightRanges:ranges
+                               backgroundColor:backgroundColor
+                               foregroundColor:foregroundColor];
 }
 
 + (ENRMHeaderCopyButton *)headerCopyButtonForConfig:(StyleConfig *)config target:(id)target action:(SEL)action

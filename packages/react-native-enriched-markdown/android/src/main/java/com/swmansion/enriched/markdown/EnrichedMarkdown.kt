@@ -31,8 +31,10 @@ import com.swmansion.enriched.markdown.styles.StyleConfig
 import com.swmansion.enriched.markdown.utils.common.BreakStrategyUtils
 import com.swmansion.enriched.markdown.utils.common.CodeBlockStreamingMode
 import com.swmansion.enriched.markdown.utils.common.LinkRegexConfig
+import com.swmansion.enriched.markdown.utils.common.SearchHighlightConfig
 import com.swmansion.enriched.markdown.utils.common.StreamingMarkdownFilter
 import com.swmansion.enriched.markdown.utils.common.TableStreamingMode
+import com.swmansion.enriched.markdown.utils.common.applySearchHighlightToSegmentViews
 import com.swmansion.enriched.markdown.utils.common.isReducedMotionEnabled
 import com.swmansion.enriched.markdown.utils.text.TailFadeInAnimator
 import com.swmansion.enriched.markdown.utils.text.view.ImagePressHost
@@ -94,6 +96,8 @@ class EnrichedMarkdown(
   private var selectionMenuConfig = SelectionMenuConfig()
   private var accessibilityLabels = AccessibilityLabels()
   private var textBreakStrategy: String = BreakStrategyUtils.DEFAULT_STRATEGY
+  private var searchHighlight: SearchHighlightConfig? = null
+  private var searchHighlightDirty: Boolean = false
 
   private var onLinkPressCallback: ((String, String) -> Unit)? = null
   private var onLinkLongPressCallback: ((String) -> Unit)? = null
@@ -181,13 +185,23 @@ class EnrichedMarkdown(
     renderPending = true
   }
 
+  fun setSearchHighlight(config: SearchHighlightConfig?) {
+    if (searchHighlight == config) return
+    searchHighlight = config
+    searchHighlightDirty = true
+  }
+
   fun commitProps() {
     MeasurementStore.updateStreamingTableMode(id, tableStreamingMode)
     MeasurementStore.updateStreamingCodeBlockMode(id, codeBlockStreamingMode)
     MeasurementStore.updateFontScalingSettings(id, allowFontScaling, maxFontSizeMultiplier)
     if (renderPending) {
       renderPending = false
+      searchHighlightDirty = false
       scheduleRenderIfNeeded()
+    } else if (searchHighlightDirty) {
+      searchHighlightDirty = false
+      applySearchHighlightToSegmentViews(segmentViews, searchHighlight, markdownStyle)
     }
   }
 
@@ -486,6 +500,8 @@ class EnrichedMarkdown(
         }
       }
     }
+
+    applySearchHighlightToSegmentViews(segmentViews, searchHighlight, markdownStyle)
   }
 
   private fun isMathContainerView(view: View): Boolean = mathContainerClass?.isInstance(view) == true

@@ -464,6 +464,9 @@ function useCommandCenterState(
             agentId: hit.agentId,
             epoch: hit.epoch,
             seq: hit.seq,
+            snippet: hit.snippet,
+            ranges: hit.ranges,
+            blockIndex: hit.blockIndex,
           });
           navigateToAgent({
             serverId: hit.serverId,
