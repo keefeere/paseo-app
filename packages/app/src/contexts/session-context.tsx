@@ -214,10 +214,11 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
         session: useSessionStore.getState().sessions[serverId],
         attentionNotified: attentionNotifiedRef.current,
         preferences: getCurrentNotificationPreferences(queryClient),
+        getFallbackBody: (key) => t(`settings.notifications.fallbackBody.${key}`),
         sendNotification: sendOsNotification,
       });
     },
-    [queryClient, serverId],
+    [queryClient, serverId, t],
   );
 
   useEffect(() => {
@@ -395,6 +396,7 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
             getPreferences: () =>
               queryClient.getQueryData<AppSettings>(APP_SETTINGS_QUERY_KEY)?.notifications,
             getLabel: (key) => t(`settings.notifications.events.${key}.label`),
+            getFallbackBody: (key) => t(`settings.notifications.fallbackBody.${key}`),
             seenAgentAttention: foregroundAttentionSeenRef.current,
             show: toast.show,
             sendSystemNotification: sendIosForegroundSystemNotification,

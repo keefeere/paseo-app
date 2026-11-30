@@ -2527,6 +2527,12 @@ export const zhCN: TranslationResources = {
           description: "当终端命令执行结束时",
         },
       },
+      fallbackBody: {
+        agentQuestion: "代理有一个问题。",
+        permissionRequested: "请求权限。",
+        encounteredError: "发生错误。",
+        finishedWorking: "已完成工作。",
+      },
       plugins: {
         title: "插件",
         enabled: {

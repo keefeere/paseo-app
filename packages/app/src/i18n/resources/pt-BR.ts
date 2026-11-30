@@ -2595,6 +2595,12 @@ export const ptBR: TranslationResources = {
           description: "Quando um comando do terminal termina",
         },
       },
+      fallbackBody: {
+        agentQuestion: "O agente tem uma pergunta.",
+        permissionRequested: "Permissão solicitada.",
+        encounteredError: "Ocorreu um erro.",
+        finishedWorking: "Trabalho concluído.",
+      },
       plugins: {
         title: "Plugins",
         enabled: {

@@ -111,6 +111,44 @@ export function resolveAgentAttentionNotification(
   });
 }
 
+export type NotificationBodyFallbackKey =
+  | "agentQuestion"
+  | "permissionRequested"
+  | "encounteredError"
+  | "finishedWorking";
+
+const KNOWN_NOTIFICATION_BODY_FALLBACKS: ReadonlyArray<{
+  text: string;
+  key: NotificationBodyFallbackKey;
+}> = [
+  { text: "The agent has a question.", key: "agentQuestion" },
+  { text: "Permission requested.", key: "permissionRequested" },
+  { text: "Encountered an error.", key: "encounteredError" },
+  { text: "Finished working.", key: "finishedWorking" },
+];
+
+export function localizeNotificationBody(
+  body: string | undefined,
+  translate?: (key: NotificationBodyFallbackKey) => string,
+): string | undefined {
+  const trimmed = body?.trim();
+  if (!trimmed || !translate) {
+    return trimmed || undefined;
+  }
+  for (const entry of KNOWN_NOTIFICATION_BODY_FALLBACKS) {
+    if (trimmed === entry.text) {
+      return translate(entry.key);
+    }
+    const suffix = ` - ${entry.text}`;
+    if (trimmed.endsWith(suffix)) {
+      const prefix = trimmed.slice(0, -suffix.length).trimEnd();
+      const translated = translate(entry.key);
+      return prefix ? `${prefix} - ${translated}` : translated;
+    }
+  }
+  return trimmed;
+}
+
 const AGENT_FOREGROUND_LABELS = {
   permission: "agentPermission",
   error: "agentError",
@@ -135,6 +173,7 @@ export function createForegroundAttentionPresenter(input: {
   getHostLabel: () => string | undefined;
   getPreferences: () => NotificationPreferences | undefined;
   getLabel: (key: keyof NotificationPreferences["events"]) => string;
+  getFallbackBody?: (key: NotificationBodyFallbackKey) => string;
   seenAgentAttention: Map<string, number>;
   show: ToastApi["show"];
   sendSystemNotification?: OsNotificationSender;
@@ -216,8 +255,11 @@ export function createForegroundAttentionPresenter(input: {
       const agentTitle = agent?.title ?? undefined;
       const hostLabel = input.getHostLabel();
       const workspaceId = payload.notification?.data.workspaceId ?? agent?.workspaceId;
-      const body =
-        [payload.notification?.body?.trim(), hostLabel].filter(Boolean).join(" · ") || undefined;
+      const localizedBody = localizeNotificationBody(
+        payload.notification?.body,
+        input.getFallbackBody,
+      );
+      const body = [localizedBody, hostLabel].filter(Boolean).join(" · ") || undefined;
       present({
         key: labelKey,
         variant: AGENT_FOREGROUND_VARIANTS[payload.reason],
@@ -277,6 +319,7 @@ export function deliverAgentAttentionOsNotification(input: {
   session: SessionState | undefined;
   attentionNotified: Map<string, number>;
   preferences: NotificationPreferences;
+  getFallbackBody?: (key: NotificationBodyFallbackKey) => string;
   sendNotification: OsNotificationSender;
 }): boolean {
   const attentionFocusedAgentId = input.session?.focusedAgentId ?? null;
@@ -325,7 +368,7 @@ export function deliverAgentAttentionOsNotification(input: {
 
   void input.sendNotification({
     title: notification.title,
-    body: notification.body,
+    body: localizeNotificationBody(notification.body, input.getFallbackBody) ?? notification.body,
     data: notification.data,
   });
   return true;

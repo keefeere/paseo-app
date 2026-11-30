@@ -2595,6 +2595,12 @@ export const ru: TranslationResources = {
           description: "Когда команда в терминале завершается",
         },
       },
+      fallbackBody: {
+        agentQuestion: "У агента есть вопрос.",
+        permissionRequested: "Запрошено разрешение.",
+        encounteredError: "Произошла ошибка.",
+        finishedWorking: "Работа завершена.",
+      },
       plugins: {
         title: "Плагины",
         enabled: {

@@ -11,6 +11,8 @@ import {
   deliverPluginOsNotification,
   deliverTerminalAttentionOsNotification,
   getCurrentNotificationPreferences,
+  localizeNotificationBody,
+  type NotificationBodyFallbackKey,
 } from "./session-notifications";
 
 function createNotificationRecorder() {
@@ -268,6 +270,54 @@ describe("foreground attention toasts", () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(show).toHaveBeenCalledTimes(2);
+  });
+
+  it("localizes known English fallback notification bodies and ACP question suffixes", async () => {
+    const translations: Record<NotificationBodyFallbackKey, string> = {
+      agentQuestion: "В агента є запитання.",
+      permissionRequested: "Запит на дозвіл.",
+      encounteredError: "Виникла помилка.",
+      finishedWorking: "Роботу завершено.",
+    };
+    const translate = (key: NotificationBodyFallbackKey) => translations[key];
+
+    expect(localizeNotificationBody("Що ти побачив? - The agent has a question.", translate)).toBe(
+      "Що ти побачив? - В агента є запитання.",
+    );
+    expect(localizeNotificationBody("The agent has a question.", translate)).toBe(
+      "В агента є запитання.",
+    );
+    expect(localizeNotificationBody("Permission requested.", translate)).toBe("Запит на дозвіл.");
+    expect(localizeNotificationBody("Encountered an error.", translate)).toBe("Виникла помилка.");
+    expect(localizeNotificationBody("Finished working.", translate)).toBe("Роботу завершено.");
+    expect(localizeNotificationBody("Custom assistant summary", translate)).toBe(
+      "Custom assistant summary",
+    );
+
+    const recorder = createNotificationRecorder();
+    const presenter = createForegroundAttentionPresenter({
+      serverId: "srv-1",
+      canPresent: () => true,
+      getSession: () => ({
+        focusedAgentId: null,
+        focusedTerminalId: null,
+        agents: new Map(),
+      }),
+      getHostLabel: () => "KeeFNAS",
+      getPreferences: () => DEFAULT_NOTIFICATION_PREFERENCES,
+      getLabel: (key) => key,
+      getFallbackBody: translate,
+      seenAgentAttention: new Map(),
+      show: vi.fn(() => vi.fn()),
+      sendSystemNotification: recorder.sendNotification,
+    });
+
+    const permissionPayload = makeAgentAttentionParams("permission", 10);
+    permissionPayload.notification.body = "Що ти побачив? - The agent has a question.";
+    presenter.agent({ ...permissionPayload, shouldNotify: true });
+    await Promise.resolve();
+
+    expect(recorder.sent[0]?.body).toBe("Що ти побачив? - В агента є запитання. · KeeFNAS");
   });
 });
 

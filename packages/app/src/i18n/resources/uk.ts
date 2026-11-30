@@ -2622,6 +2622,12 @@ export const uk = {
           description: "Коли завершується виконання команди в терміналі",
         },
       },
+      fallbackBody: {
+        agentQuestion: "В агента є запитання.",
+        permissionRequested: "Запит на дозвіл.",
+        encounteredError: "Виникла помилка.",
+        finishedWorking: "Роботу завершено.",
+      },
       plugins: {
         title: "Плагіни",
         enabled: {

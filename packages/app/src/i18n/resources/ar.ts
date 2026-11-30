@@ -2588,6 +2588,12 @@ export const ar: TranslationResources = {
           description: "عندما ينتهي أمر في الطرفية",
         },
       },
+      fallbackBody: {
+        agentQuestion: "لدى الوكيل سؤال.",
+        permissionRequested: "تم طلب إذن.",
+        encounteredError: "حدث خطأ.",
+        finishedWorking: "اكتمل العمل.",
+      },
       plugins: {
         title: "الإضافات",
         enabled: {

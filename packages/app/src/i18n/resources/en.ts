@@ -2630,6 +2630,12 @@ export const en = {
           description: "When a terminal command finishes",
         },
       },
+      fallbackBody: {
+        agentQuestion: "The agent has a question.",
+        permissionRequested: "Permission requested.",
+        encounteredError: "Encountered an error.",
+        finishedWorking: "Finished working.",
+      },
       plugins: {
         title: "Plugins",
         enabled: {

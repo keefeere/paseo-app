@@ -2577,6 +2577,12 @@ export const ja: TranslationResources = {
           description: "ターミナルコマンドが完了したとき",
         },
       },
+      fallbackBody: {
+        agentQuestion: "エージェントから質問があります。",
+        permissionRequested: "権限が要求されました。",
+        encounteredError: "エラーが発生しました。",
+        finishedWorking: "作業が完了しました。",
+      },
       plugins: {
         title: "プラグイン",
         enabled: {

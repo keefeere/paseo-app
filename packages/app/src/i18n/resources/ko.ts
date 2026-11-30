@@ -2564,6 +2564,12 @@ export const ko: TranslationResources = {
           description: "터미널 명령이 완료될 때",
         },
       },
+      fallbackBody: {
+        agentQuestion: "에이전트가 질문했습니다.",
+        permissionRequested: "권한이 요청되었습니다.",
+        encounteredError: "오류가 발생했습니다.",
+        finishedWorking: "작업이 완료되었습니다.",
+      },
       plugins: {
         title: "플러그인",
         enabled: {

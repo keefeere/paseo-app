@@ -2611,6 +2611,12 @@ export const es: TranslationResources = {
           description: "Cuando finaliza un comando de terminal",
         },
       },
+      fallbackBody: {
+        agentQuestion: "El agente tiene una pregunta.",
+        permissionRequested: "Permiso solicitado.",
+        encounteredError: "Se produjo un error.",
+        finishedWorking: "Trabajo completado.",
+      },
       plugins: {
         title: "Plugins",
         enabled: {
