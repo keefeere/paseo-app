@@ -27,11 +27,15 @@ generation and presence remain daemon concerns.
 
 ## iOS in-app attention
 
-An active, connected iOS app can show a toast for an agent or terminal event
-without an APNs token or system notification permission. This uses the existing
-owned attention observation and the daemon's single `shouldNotify` recipient.
-Check the device's event switches and the focused agent or terminal before
-showing a toast; don't replay attention on reconnect or after leaving the app.
+An active, connected iOS app can present a local system notification banner (with
+sound and tap routing through `notification-open`) for an agent or terminal event
+without an APNs token or paid push entitlement, falling back to an in-app toast
+when system notification permission is unavailable. Only local notifications
+tagged with `paseoLocalForegroundBanner: true` show a foreground banner and
+sound; remote foreground pushes stay silent in Notification Center. This uses
+the existing owned attention observation and the daemon's single `shouldNotify`
+recipient. Check the device's event switches and the focused agent or terminal
+before presenting; don't replay attention on reconnect or after leaving the app.
 
 The optional `client_heartbeat.foregroundNotifications` field lets the daemon
 consider an opted-in iPhone while its screen is still active, even after the

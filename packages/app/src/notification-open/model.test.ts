@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import {
+  isLocalForegroundBannerNotification,
+  LOCAL_FOREGROUND_BANNER_KEY,
+} from "./local-foreground";
 import { createNotificationOpenRouter, parseNotificationOpenTarget } from "./model";
 import type { NotificationOpenSource, NotificationTap } from "./source";
 
@@ -166,5 +170,32 @@ describe("notification open", () => {
       { kind: "terminal", serverId: "host", workspaceId: "ws", terminalId: "term" },
     ]);
     stop();
+  });
+
+  it("identifies tagged local foreground banners without matching remote push payloads", () => {
+    const localAgentData = {
+      serverId: "host",
+      workspaceId: "ws",
+      agentId: "agent-1",
+      reason: "permission",
+      [LOCAL_FOREGROUND_BANNER_KEY]: true,
+    };
+    const remotePushData = {
+      serverId: "host",
+      workspaceId: "ws",
+      agentId: "agent-1",
+      reason: "permission",
+    };
+    expect(isLocalForegroundBannerNotification(localAgentData)).toBe(true);
+    expect(isLocalForegroundBannerNotification(remotePushData)).toBe(false);
+    expect(isLocalForegroundBannerNotification(null)).toBe(false);
+    expect(isLocalForegroundBannerNotification({ [LOCAL_FOREGROUND_BANNER_KEY]: "true" })).toBe(
+      false,
+    );
+    expect(parseNotificationOpenTarget(localAgentData)).toEqual({
+      kind: "agent",
+      serverId: "host",
+      agentId: "agent-1",
+    });
   });
 });

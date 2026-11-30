@@ -137,6 +137,7 @@ export function createForegroundAttentionPresenter(input: {
   getLabel: (key: keyof NotificationPreferences["events"]) => string;
   seenAgentAttention: Map<string, number>;
   show: ToastApi["show"];
+  sendSystemNotification?: OsNotificationSender;
 }) {
   let disposed = false;
   let dismissCurrent: (() => void) | undefined;
@@ -146,7 +147,7 @@ export function createForegroundAttentionPresenter(input: {
     dismissCurrent = undefined;
   };
 
-  const show = (
+  const showToast = (
     key: keyof NotificationPreferences["events"],
     variant: ToastVariant,
     name?: string,
@@ -157,6 +158,38 @@ export function createForegroundAttentionPresenter(input: {
       durationMs: 5000,
       testID: "foreground-attention-toast",
     });
+  };
+
+  const present = (params: {
+    key: keyof NotificationPreferences["events"];
+    variant: ToastVariant;
+    toastName?: string;
+    title: string;
+    body?: string;
+    data: Record<string, unknown>;
+  }) => {
+    if (!input.sendSystemNotification) {
+      showToast(params.key, params.variant, params.toastName);
+      return;
+    }
+    void Promise.resolve(
+      input.sendSystemNotification({
+        title: params.title,
+        body: params.body,
+        data: params.data,
+      }),
+    )
+      .then((delivered) => {
+        if (!delivered && !disposed && input.canPresent()) {
+          showToast(params.key, params.variant, params.toastName);
+        }
+        return undefined;
+      })
+      .catch(() => {
+        if (!disposed && input.canPresent()) {
+          showToast(params.key, params.variant, params.toastName);
+        }
+      });
   };
 
   const canDeliver = (event: Parameters<typeof shouldDeliverNotification>[1]) => {
@@ -178,11 +211,26 @@ export function createForegroundAttentionPresenter(input: {
       )
         return;
       input.seenAgentAttention.set(key, timestamp);
-      show(
-        AGENT_FOREGROUND_LABELS[payload.reason],
-        AGENT_FOREGROUND_VARIANTS[payload.reason],
-        session?.agents.get(payload.agentId)?.title ?? undefined,
-      );
+      const labelKey = AGENT_FOREGROUND_LABELS[payload.reason];
+      const agent = session?.agents.get(payload.agentId);
+      const agentTitle = agent?.title ?? undefined;
+      const hostLabel = input.getHostLabel();
+      const workspaceId = payload.notification?.data.workspaceId ?? agent?.workspaceId;
+      const body =
+        [payload.notification?.body?.trim(), hostLabel].filter(Boolean).join(" · ") || undefined;
+      present({
+        key: labelKey,
+        variant: AGENT_FOREGROUND_VARIANTS[payload.reason],
+        toastName: agentTitle,
+        title: [input.getLabel(labelKey), agentTitle].filter(Boolean).join(" · "),
+        body,
+        data: {
+          serverId: input.serverId,
+          agentId: payload.agentId,
+          reason: payload.reason,
+          ...(workspaceId ? { workspaceId } : {}),
+        },
+      });
     },
     terminal(payload: TerminalAttentionPayload) {
       if (
@@ -192,11 +240,21 @@ export function createForegroundAttentionPresenter(input: {
       )
         return;
       if (input.getSession()?.focusedTerminalId === payload.terminalId) return;
-      show(
-        TERMINAL_FOREGROUND_LABELS[payload.reason],
-        payload.reason === "needs_input" ? "warning" : "success",
-        payload.body,
-      );
+      const labelKey = TERMINAL_FOREGROUND_LABELS[payload.reason];
+      const hostLabel = input.getHostLabel();
+      present({
+        key: labelKey,
+        variant: payload.reason === "needs_input" ? "warning" : "success",
+        toastName: payload.body,
+        title: [input.getLabel(labelKey), hostLabel].filter(Boolean).join(" · "),
+        body: payload.body?.trim() || payload.title?.trim() || undefined,
+        data: {
+          serverId: payload.serverId ?? input.serverId,
+          terminalId: payload.terminalId,
+          cwd: payload.cwd,
+          ...(payload.workspaceId ? { workspaceId: payload.workspaceId } : {}),
+        },
+      });
     },
     dismiss,
     dispose() {

@@ -169,6 +169,106 @@ describe("foreground attention toasts", () => {
       expect.anything(),
     );
   });
+
+  it("delivers local system notifications with tap target data and skips duplicate toast", async () => {
+    const recorder = createNotificationRecorder();
+    const dismiss = vi.fn();
+    const show = vi.fn<Parameters<typeof createForegroundAttentionPresenter>[0]["show"]>(
+      () => dismiss,
+    );
+    const presenter = createForegroundAttentionPresenter({
+      serverId: "srv-1",
+      canPresent: () => true,
+      getSession: () => ({
+        focusedAgentId: null,
+        focusedTerminalId: null,
+        agents: new Map([
+          ["agent-permission-1", { title: "Fix build", workspaceId: "ws-1" } as unknown as never],
+        ]),
+      }),
+      getHostLabel: () => "KeeFNAS",
+      getPreferences: () => DEFAULT_NOTIFICATION_PREFERENCES,
+      getLabel: (key) => key,
+      seenAgentAttention: new Map(),
+      show,
+      sendSystemNotification: recorder.sendNotification,
+    });
+
+    presenter.agent({ ...makeAgentAttentionParams("permission"), shouldNotify: true });
+    presenter.terminal({ ...terminalAttention, workspaceId: "ws-term" });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(show).not.toHaveBeenCalled();
+    expect(recorder.sent).toEqual([
+      {
+        title: "agentPermission · Fix build",
+        body: "Body for permission · KeeFNAS",
+        data: {
+          serverId: "srv-1",
+          agentId: "agent-permission-1",
+          reason: "permission",
+          workspaceId: "ws-1",
+        },
+      },
+      {
+        title: "terminalNeedsInput · KeeFNAS",
+        body: "zsh",
+        data: {
+          serverId: "srv-1",
+          terminalId: "term-1",
+          cwd: "/repo",
+          workspaceId: "ws-term",
+        },
+      },
+    ]);
+  });
+
+  it("falls back to toast when system notification is unavailable, unless disposed or inactive", async () => {
+    const state = { active: true };
+    const show = vi.fn<Parameters<typeof createForegroundAttentionPresenter>[0]["show"]>(() =>
+      vi.fn(),
+    );
+    let resolvePending!: (value: boolean) => void;
+    const sendSystemNotification = vi
+      .fn()
+      .mockResolvedValueOnce(false)
+      .mockRejectedValueOnce(new Error("denied"))
+      .mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolvePending = resolve;
+          }),
+      );
+    const presenter = createForegroundAttentionPresenter({
+      serverId: "srv-1",
+      canPresent: () => state.active,
+      getSession: () => ({
+        focusedAgentId: null,
+        focusedTerminalId: null,
+        agents: new Map(),
+      }),
+      getHostLabel: () => "KeeFNAS",
+      getPreferences: () => DEFAULT_NOTIFICATION_PREFERENCES,
+      getLabel: (key) => key,
+      seenAgentAttention: new Map(),
+      show,
+      sendSystemNotification,
+    });
+
+    presenter.agent({ ...makeAgentAttentionParams("permission", 1), shouldNotify: true });
+    presenter.agent({ ...makeAgentAttentionParams("error", 2), shouldNotify: true });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(show).toHaveBeenCalledTimes(2);
+
+    presenter.terminal(terminalAttention);
+    state.active = false;
+    resolvePending(false);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(show).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("session OS notification filtering", () => {

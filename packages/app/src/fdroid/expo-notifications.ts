@@ -39,4 +39,8 @@ export async function getLastNotificationResponseAsync() {
   return null;
 }
 
+export async function scheduleNotificationAsync() {
+  return "";
+}
+
 export function clearLastNotificationResponse(): void {}

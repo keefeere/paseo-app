@@ -25,6 +25,7 @@ import {
   deliverTerminalAttentionOsNotification,
   getCurrentNotificationPreferences,
 } from "./session-notifications";
+import { sendIosForegroundSystemNotification } from "./ios-foreground-notification";
 
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { AgentPermissionResponse } from "@getpaseo/protocol/agent-types";
@@ -396,6 +397,7 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
             getLabel: (key) => t(`settings.notifications.events.${key}.label`),
             seenAgentAttention: foregroundAttentionSeenRef.current,
             show: toast.show,
+            sendSystemNotification: sendIosForegroundSystemNotification,
           })
         : null;
     const appStateSubscription =
