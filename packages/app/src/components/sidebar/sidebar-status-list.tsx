@@ -1271,7 +1271,7 @@ const styles = StyleSheet.create((theme) => ({
     borderRadius: theme.borderRadius.lg,
     flexDirection: "column",
     alignItems: "stretch",
-    justifyContent: "flex-start",
+    justifyContent: "center",
     gap: theme.sidebarSpacing[1],
     userSelect: "none",
   },

@@ -79,6 +79,39 @@ describe("sidebar touch rows", () => {
       expect(source).not.toContain("density.rowHeight.xs".toUpperCase());
     },
   );
+
+  it("centers workspace rows vertically in both project and status lists", () => {
+    for (const file of ["sidebar-workspace-list.tsx", "sidebar/sidebar-status-list.tsx"]) {
+      const source = readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
+      const block = source.match(/workspaceRow:\s*\{[\s\S]*?\n\s*\},/)?.[0] ?? "";
+      expect(block).toContain('justifyContent: "center"');
+      expect(block).not.toContain('justifyContent: "flex-start"');
+    }
+  });
+
+  it("aligns project leading visual slots and kebab triggers to dense row height and titleLineHeight", () => {
+    const leadingSource = readFileSync(
+      new URL("./sidebar/project-leading-visual.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(leadingSource).toContain("height: theme.sidebarRow.titleLineHeight");
+    expect(leadingSource).not.toContain("const LEADING_SLOT_HEIGHT = 20");
+
+    const menuSource = readFileSync(
+      new URL("./sidebar/sidebar-workspace-menu.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(menuSource).toContain("Math.min(32, theme.sidebarRow.touchMinHeight)");
+    expect(menuSource).toContain("theme.sidebarRow.titleLineHeight");
+    expect(menuSource).toContain("top: 0, bottom: 0, left: 8, right: 8");
+
+    const listSource = readFileSync(
+      new URL("./sidebar-workspace-list.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(listSource).toContain("Math.min(32, theme.sidebarRow.touchMinHeight)");
+    expect(listSource).toContain("top: 0, bottom: 0, left: 8, right: 8");
+  });
 });
 
 function parsedFromSource(file: string): ts.SourceFile {

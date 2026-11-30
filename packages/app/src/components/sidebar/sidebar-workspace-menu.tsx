@@ -15,7 +15,8 @@ import {
   Tag,
 } from "lucide-react-native";
 import { PressHighlight } from "@/components/ui/press-highlight";
-import { isWeb } from "@/constants/platform";
+import { useIsCompactFormFactor } from "@/constants/layout";
+import { isNative, isWeb } from "@/constants/platform";
 import { getForgePresentation, normalizeForge } from "@/git/forge";
 import type { SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 import { useAppSettings } from "@/hooks/use-settings";
@@ -299,6 +300,9 @@ function SidebarWorkspaceMenuItems({
   );
 }
 
+/** Keep horizontal forgiveness on touch without bleeding vertically into adjacent dense rows. */
+const TOUCH_KEBAB_HIT_SLOP = { top: 0, bottom: 0, left: 8, right: 8 } as const;
+
 export function SidebarWorkspaceMenu({
   workspaceKey,
   serverId,
@@ -322,6 +326,7 @@ export function SidebarWorkspaceMenu({
   onOpenChange,
 }: SidebarWorkspaceMenuProps) {
   const { t } = useTranslation();
+  const isCompact = useIsCompactFormFactor();
   const workspaceTarget = useMemo<WorkspaceLabelTarget | null>(
     () =>
       serverId && workspaceId ? { serverId, workspaceId, labels: workspaceLabels ?? [] } : null,
@@ -331,7 +336,7 @@ export function SidebarWorkspaceMenu({
   return (
     <DropdownMenu compactMode="sheet" open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger
-        hitSlop={8}
+        hitSlop={isNative || isCompact ? TOUCH_KEBAB_HIT_SLOP : 8}
         style={triggerStyle}
         accessibilityRole={isWeb ? undefined : "button"}
         accessibilityLabel={t("sidebar.workspace.actions.menu")}
@@ -525,14 +530,19 @@ function archiveButtonStyle({
 
 const styles = StyleSheet.create((theme) => ({
   trigger: {
-    // Larger on touch so the kebab is an easy tap target.
+    // Larger on touch so the kebab is an easy tap target, bounded to dense row height.
     width: bySizing({ touch: 32, pointer: 18 }),
-    height: bySizing({ touch: 32, pointer: 18 }),
+    height: bySizing({ touch: Math.min(32, theme.sidebarRow.touchMinHeight), pointer: 18 }),
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 4,
-    // Center the touch box on the 20px title line it is anchored to.
-    marginTop: bySizing({ touch: -6, pointer: 0 }),
+    // Center the touch box on the title line it is anchored to.
+    marginTop: bySizing({
+      touch: Math.round(
+        (theme.sidebarRow.titleLineHeight - Math.min(32, theme.sidebarRow.touchMinHeight)) / 2,
+      ),
+      pointer: Math.round((theme.sidebarRow.titleLineHeight - 18) / 2),
+    }),
     // MoreVertical paints only around the center of its SVG. Keep the padded hit box, but
     // pull the painted dots through that unused view-box space onto the trailing-content rail.
     marginRight: bySizing({ touch: -14, pointer: -7 }),

@@ -473,6 +473,9 @@ function renderKebabTriggerIcon({ hovered }: { hovered?: boolean }) {
   );
 }
 
+/** Keep horizontal forgiveness on touch without bleeding vertically into adjacent dense rows. */
+const TOUCH_KEBAB_HIT_SLOP = { top: 0, bottom: 0, left: 8, right: 8 } as const;
+
 function ProjectKebabMenu({
   projectViewKey,
   settingsTarget,
@@ -487,10 +490,11 @@ function ProjectKebabMenu({
   removeProjectStatus: "idle" | "pending" | "success";
 }) {
   const { t } = useTranslation();
+  const isCompact = useIsCompactFormFactor();
   return (
     <DropdownMenu compactMode="sheet">
       <DropdownMenuTrigger
-        hitSlop={8}
+        hitSlop={platformIsNative || isCompact ? TOUCH_KEBAB_HIT_SLOP : 8}
         style={projectKebabStyle}
         accessibilityRole={platformIsWeb ? undefined : "button"}
         accessibilityLabel={t("sidebar.project.actions.menu")}
@@ -2790,9 +2794,12 @@ const styles = StyleSheet.create((theme) => ({
   },
   projectKebabButton: {
     width: bySizing({ touch: 32, pointer: 24 }),
-    height: bySizing({ touch: 32, pointer: 24 }),
+    height: bySizing({ touch: Math.min(32, theme.sidebarRow.touchMinHeight), pointer: 24 }),
     marginRight: bySizing({ touch: -4, pointer: 0 }),
-    marginVertical: bySizing({ touch: -4, pointer: 0 }),
+    marginVertical: bySizing({
+      touch: Math.min(0, Math.round((24 - Math.min(32, theme.sidebarRow.touchMinHeight)) / 2)),
+      pointer: 0,
+    }),
     borderRadius: theme.borderRadius.md,
     alignItems: "center",
     justifyContent: "center",
