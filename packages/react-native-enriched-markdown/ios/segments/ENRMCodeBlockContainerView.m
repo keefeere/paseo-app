@@ -208,39 +208,6 @@ static BOOL ENRMColorIsDark(RCTUIColor *color)
   [_layoutManager addTextContainer:_textContainer];
   [_textStorage addLayoutManager:_layoutManager];
   [_layoutManager ensureLayoutForTextContainer:_textContainer];
-  [self syncTemporaryHighlights];
-}
-
-- (void)syncTemporaryHighlights
-{
-  if (!_layoutManager || !_textStorage || _textStorage.length == 0) {
-    return;
-  }
-  NSRange fullRange = NSMakeRange(0, _textStorage.length);
-  [_layoutManager removeTemporaryAttribute:NSBackgroundColorAttributeName forCharacterRange:fullRange];
-  [_layoutManager removeTemporaryAttribute:NSForegroundColorAttributeName forCharacterRange:fullRange];
-
-  if (_highlightRanges.count > 0 && _highlightBackgroundColor) {
-    for (NSValue *val in _highlightRanges) {
-      NSRange range = val.rangeValue;
-      if (range.length == 0 || range.location >= _textStorage.length) {
-        continue;
-      }
-      NSRange clamped = NSIntersectionRange(range, fullRange);
-      if (clamped.length == 0) {
-        continue;
-      }
-      [_layoutManager addTemporaryAttribute:NSBackgroundColorAttributeName
-                                      value:_highlightBackgroundColor
-                          forCharacterRange:clamped];
-      if (_highlightForegroundColor) {
-        [_layoutManager addTemporaryAttribute:NSForegroundColorAttributeName
-                                        value:_highlightForegroundColor
-                            forCharacterRange:clamped];
-      }
-    }
-  }
-  ENRMSetNeedsDisplay(self);
 }
 
 - (void)applySearchHighlightRanges:(nullable NSArray<NSValue *> *)ranges
@@ -250,7 +217,7 @@ static BOOL ENRMColorIsDark(RCTUIColor *color)
   _highlightRanges = [ranges copy];
   _highlightBackgroundColor = backgroundColor;
   _highlightForegroundColor = foregroundColor;
-  [self syncTemporaryHighlights];
+  ENRMSetNeedsDisplay(self);
 }
 
 - (CGFloat)usedWidth
@@ -271,6 +238,45 @@ static BOOL ENRMColorIsDark(RCTUIColor *color)
   CGRect boundingRect = CGRectOffset(rect, -self.textOrigin.x, -self.textOrigin.y);
   NSRange glyphRange = [_layoutManager glyphRangeForBoundingRect:boundingRect inTextContainer:_textContainer];
   [_layoutManager drawBackgroundForGlyphRange:glyphRange atPoint:self.textOrigin];
+  if (_highlightRanges.count > 0 && _highlightBackgroundColor && _textStorage.length > 0) {
+    NSRange visibleChars = [_layoutManager characterRangeForGlyphRange:glyphRange actualGlyphRange:NULL];
+    if (visibleChars.location != NSNotFound && visibleChars.length > 0) {
+      RCTUIColor *fillColor = [_highlightBackgroundColor colorWithAlphaComponent:0.35];
+      [fillColor setFill];
+      CGPoint origin = self.textOrigin;
+      for (NSValue *val in _highlightRanges) {
+        NSRange clamped = NSIntersectionRange(val.rangeValue, visibleChars);
+        if (clamped.length == 0) {
+          continue;
+        }
+        NSRange highlightGlyphs = [_layoutManager glyphRangeForCharacterRange:clamped actualCharacterRange:NULL];
+        if (highlightGlyphs.location == NSNotFound || highlightGlyphs.length == 0) {
+          continue;
+        }
+        [_layoutManager enumerateEnclosingRectsForGlyphRange:highlightGlyphs
+                                    withinSelectedGlyphRange:NSMakeRange(NSNotFound, 0)
+                                             inTextContainer:_textContainer
+                                                  usingBlock:^(CGRect highlightRect, BOOL *stop) {
+                                                    if (CGRectIsEmpty(highlightRect)) {
+                                                      return;
+                                                    }
+                                                    CGRect drawRect = CGRectOffset(highlightRect, origin.x, origin.y);
+#if !TARGET_OS_OSX
+                                                    UIBezierPath *path =
+                                                        [UIBezierPath bezierPathWithRoundedRect:drawRect
+                                                                                   cornerRadius:3.0];
+                                                    [path fill];
+#else
+                                                    NSBezierPath *path =
+                                                        [NSBezierPath bezierPathWithRoundedRect:drawRect
+                                                                                        xRadius:3.0
+                                                                                        yRadius:3.0];
+                                                    [path fill];
+#endif
+                                                  }];
+      }
+    }
+  }
   [_layoutManager drawGlyphsForGlyphRange:glyphRange atPoint:self.textOrigin];
 }
 

@@ -1697,7 +1697,9 @@ function WebStreamViewport(props: StreamRenderInput & { isMobileBreakpoint: bool
 
   return (
     <div style={viewportStyle} data-window-content>
-      <style>{`::highlight(${searchHighlightName}) { background-color: ${styles.searchHighlight.backgroundColor}; color: ${styles.searchHighlight.color}; }`}</style>
+      {styles.searchHighlight ? (
+        <style>{`::highlight(${searchHighlightName}) { background-color: ${styles.searchHighlight.backgroundColor}; color: ${styles.searchHighlight.color}; }`}</style>
+      ) : null}
       <div
         ref={handleScrollContainerRef}
         // Let clicks focus the feed for browser keyboard scrolling without adding a Tab stop.

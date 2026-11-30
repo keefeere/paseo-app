@@ -3,6 +3,7 @@
 #import "ENRMContainerNodeView.h"
 #import "EnrichedMarkdownInternalText.h"
 #import "TableContainerView.h"
+#import "TextViewLayoutManager.h"
 #import <objc/runtime.h>
 #import <vector>
 
@@ -155,25 +156,29 @@ void ENRMClearSearchHighlightOnTextView(ENRMPlatformTextView *_Nullable textView
     return;
   }
   NSArray<NSValue *> *previous = objc_getAssociatedObject(textView, &kENRMPreviousSearchHighlightRangesKey);
-  if (previous.count == 0) {
+  NSLayoutManager *layoutManager = textView.layoutManager;
+  BOOL hadLayoutHighlights = NO;
+  if ([layoutManager isKindOfClass:[TextViewLayoutManager class]]) {
+    TextViewLayoutManager *tvlm = (TextViewLayoutManager *)layoutManager;
+    hadLayoutHighlights = tvlm.searchHighlightRanges.count > 0 || tvlm.searchHighlightBackgroundColor != nil;
+    tvlm.searchHighlightRanges = nil;
+    tvlm.searchHighlightBackgroundColor = nil;
+  }
+  if (previous.count == 0 && !hadLayoutHighlights) {
     return;
   }
   objc_setAssociatedObject(textView, &kENRMPreviousSearchHighlightRangesKey, nil, OBJC_ASSOCIATION_COPY_NONATOMIC);
 
-  NSLayoutManager *layoutManager = textView.layoutManager;
   NSUInteger storageLength = textView.textStorage.length;
-  if (!layoutManager || storageLength == 0) {
-    return;
-  }
-  NSRange fullRange = NSMakeRange(0, storageLength);
-  for (NSValue *val in previous) {
-    NSRange clamped = NSIntersectionRange(val.rangeValue, fullRange);
-    if (clamped.length == 0) {
-      continue;
+  if (layoutManager && storageLength > 0) {
+    NSRange fullRange = NSMakeRange(0, storageLength);
+    for (NSValue *val in previous) {
+      NSRange clamped = NSIntersectionRange(val.rangeValue, fullRange);
+      if (clamped.length == 0) {
+        continue;
+      }
+      [layoutManager invalidateDisplayForCharacterRange:clamped];
     }
-    [layoutManager removeTemporaryAttribute:ENRMSearchHighlightBackgroundAttributeName forCharacterRange:clamped];
-    [layoutManager removeTemporaryAttribute:NSForegroundColorAttributeName forCharacterRange:clamped];
-    [layoutManager invalidateDisplayForCharacterRange:clamped];
   }
   ENRMSetNeedsDisplay(textView);
 }
@@ -181,13 +186,14 @@ void ENRMClearSearchHighlightOnTextView(ENRMPlatformTextView *_Nullable textView
 static void ENRMApplyTemporaryHighlightToTextView(ENRMPlatformTextView *textView, NSArray<NSValue *> *ranges,
                                                   RCTUIColor *backgroundColor, RCTUIColor *_Nullable foregroundColor)
 {
+  (void)foregroundColor;
   ENRMClearSearchHighlightOnTextView(textView);
   if (!textView || ranges.count == 0 || !backgroundColor) {
     return;
   }
   NSLayoutManager *layoutManager = textView.layoutManager;
   NSUInteger storageLength = textView.textStorage.length;
-  if (!layoutManager || storageLength == 0) {
+  if (![layoutManager isKindOfClass:[TextViewLayoutManager class]] || storageLength == 0) {
     return;
   }
 
@@ -198,18 +204,15 @@ static void ENRMApplyTemporaryHighlightToTextView(ENRMPlatformTextView *textView
     if (clamped.length == 0) {
       continue;
     }
-    [layoutManager addTemporaryAttribute:ENRMSearchHighlightBackgroundAttributeName
-                                   value:backgroundColor
-                       forCharacterRange:clamped];
-    if (foregroundColor) {
-      [layoutManager addTemporaryAttribute:NSForegroundColorAttributeName
-                                     value:foregroundColor
-                         forCharacterRange:clamped];
-    }
-    [layoutManager invalidateDisplayForCharacterRange:clamped];
     [applied addObject:[NSValue valueWithRange:clamped]];
   }
   if (applied.count > 0) {
+    TextViewLayoutManager *tvlm = (TextViewLayoutManager *)layoutManager;
+    tvlm.searchHighlightRanges = applied;
+    tvlm.searchHighlightBackgroundColor = backgroundColor;
+    for (NSValue *val in applied) {
+      [layoutManager invalidateDisplayForCharacterRange:val.rangeValue];
+    }
     objc_setAssociatedObject(textView, &kENRMPreviousSearchHighlightRangesKey, applied, OBJC_ASSOCIATION_COPY_NONATOMIC);
     ENRMSetNeedsDisplay(textView);
   }

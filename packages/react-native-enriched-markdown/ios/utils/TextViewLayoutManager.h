@@ -8,6 +8,8 @@ NS_ASSUME_NONNULL_BEGIN
 @interface TextViewLayoutManager : NSLayoutManager
 
 @property (nonatomic, strong) StyleConfig *config;
+@property (nonatomic, copy, nullable) NSArray<NSValue *> *searchHighlightRanges;
+@property (nonatomic, strong, nullable) RCTUIColor *searchHighlightBackgroundColor;
 
 @end
 
