@@ -27,10 +27,13 @@ import {
   type TimelineSubscription,
 } from "./connection/index.js";
 import { CreationClient } from "./creation/index.js";
-import type { CreationSnapshot } from "@getpaseo/protocol/messages";
+import type {
+  ClientHeartbeatMessage,
+  CreationSnapshot,
+  SessionEventSubscription,
+} from "@getpaseo/protocol/messages";
 import type { JsonValue } from "@getpaseo/protocol/agent-types";
 import type { z } from "zod";
-import type { SessionEventSubscription } from "@getpaseo/protocol/messages";
 import type { LocalSpeechModel } from "@getpaseo/protocol/speech/rpc-schemas";
 import { CLIENT_CAPS, type ClientCapability } from "@getpaseo/protocol/client-capabilities";
 import type { AgentAttentionNotificationPayload } from "@getpaseo/protocol/agent-attention-notification";
@@ -2608,6 +2611,7 @@ export class DaemonClient {
     lastActivityAt: string;
     appVisible: boolean;
     appVisibilityChangedAt?: string;
+    foregroundNotifications?: ClientHeartbeatMessage["foregroundNotifications"];
   }): void {
     this.sendSessionMessage({
       type: "client_heartbeat",
@@ -2617,6 +2621,7 @@ export class DaemonClient {
       lastActivityAt: params.lastActivityAt,
       appVisible: params.appVisible,
       appVisibilityChangedAt: params.appVisibilityChangedAt,
+      foregroundNotifications: params.foregroundNotifications,
     });
   }
 

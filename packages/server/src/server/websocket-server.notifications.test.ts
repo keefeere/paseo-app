@@ -4,7 +4,9 @@ import path from "node:path";
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   type NotificationKind,
+  type NotificationPreferences,
 } from "@getpaseo/protocol/notification-preferences";
+import type { SessionOutboundMessage } from "@getpaseo/protocol/messages";
 import { createWorkspaceRuntimeStore } from "./workspace-runtime-store/index.js";
 import { SessionDelivery } from "./session/owned-subscriptions/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -182,16 +184,17 @@ function createOpenSocket() {
   };
 }
 
-function createSessionWithActivity(
-  activity: {
-    deviceType: "web" | "mobile";
-    focusedAgentId: string | null;
-    lastActivityAt: Date;
-    appVisible: boolean;
-    appVisibilityChangedAt?: Date;
-  } | null,
-  subscribed = true,
-) {
+interface TestClientActivity {
+  deviceType: "web" | "mobile";
+  focusedAgentId: string | null;
+  lastActivityAt: Date;
+  appVisible: boolean;
+  appVisibilityChangedAt?: Date;
+  foregroundNotifications?: NotificationPreferences;
+  heartbeatReceivedAtMs?: number;
+}
+
+function createSessionWithActivity(activity: TestClientActivity | null, subscribed = true) {
   return {
     getClientActivity: vi.fn(() => activity),
     supports: () => false,
@@ -202,24 +205,21 @@ function createSessionWithActivity(
 
 function connectClient(
   server: VoiceAssistantWebSocketServer,
-  activity: {
-    deviceType: "web" | "mobile";
-    focusedAgentId: string | null;
-    lastActivityAt: Date;
-    appVisible: boolean;
-    appVisibilityChangedAt?: Date;
-  } | null,
-  options: { subscribed?: boolean } = {},
+  activity: TestClientActivity | null,
+  options: { subscribed?: boolean; modern?: boolean } = {},
 ) {
   const ws = createOpenSocket();
   const delivery = new SessionDelivery(() => {});
-  delivery.attach(ws, false);
+  delivery.attach(ws, options.modern === true);
   asInternals<WebSocketServerInternals>(server).sessions.set(ws, {
     kind: "trusted",
     session: {
       ...createSessionWithActivity(activity, options.subscribed ?? true),
       delivery,
+      wantsSourceEvent: () => options.subscribed ?? true,
       wantsSourceNotification: () => true,
+      publishToSource: (_source: object, message: SessionOutboundMessage) =>
+        ws.send(JSON.stringify({ type: "session", message })),
     },
     clientId: "client-test",
     appVersion: null,
@@ -356,6 +356,57 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
 
     expect(readAttentionRequiredMessage(electronWs).shouldNotify).toBe(true);
     expect(readAttentionRequiredMessage(firefoxWs).shouldNotify).toBe(false);
+    expect(pushNotifications.sent).toEqual([]);
+  });
+
+  it("selects exactly one idle foreground phone without using push and respects a newer phone's finish opt-out", async () => {
+    const { server, pushNotifications } = createServer();
+    const now = Date.now();
+    const activity = {
+      deviceType: "mobile" as const,
+      appVisible: true,
+      focusedAgentId: null,
+      lastActivityAt: new Date(now - 300_000),
+      heartbeatReceivedAtMs: now,
+    };
+    const ready = connectClient(
+      server,
+      {
+        ...activity,
+        foregroundNotifications: {
+          ...DEFAULT_NOTIFICATION_PREFERENCES,
+          events: { ...DEFAULT_NOTIFICATION_PREFERENCES.events, agentFinished: true },
+        },
+      },
+      { modern: true },
+    );
+    const optedOut = connectClient(
+      server,
+      {
+        ...activity,
+        lastActivityAt: new Date(now),
+        foregroundNotifications: DEFAULT_NOTIFICATION_PREFERENCES,
+      },
+      { modern: true },
+    );
+    const unsubscribed = connectClient(server, activity, { modern: true, subscribed: false });
+    await asInternals<WebSocketServerInternals>(server).broadcastAgentAttention({
+      agentId: "agent-1",
+      provider: "claude",
+      reason: "finished",
+      attentionTimestamp: new Date(now),
+    });
+    expect(ready.send).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(ready.send.mock.calls[0]?.[0])).toMatchObject({
+      type: "session",
+      message: { type: "agent_attention_required", payload: { shouldNotify: true } },
+    });
+    expect(optedOut.send).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(optedOut.send.mock.calls[0]?.[0])).toMatchObject({
+      type: "session",
+      message: { type: "agent_attention_required", payload: { shouldNotify: false } },
+    });
+    expect(unsubscribed.send).not.toHaveBeenCalled();
     expect(pushNotifications.sent).toEqual([]);
   });
 

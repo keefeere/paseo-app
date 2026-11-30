@@ -3,9 +3,10 @@ import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   type NotificationPreferences,
 } from "@getpaseo/protocol/notification-preferences";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { APP_SETTINGS_QUERY_KEY, DEFAULT_CLIENT_SETTINGS } from "@/hooks/use-settings/storage";
 import {
+  createForegroundAttentionPresenter,
   deliverAgentAttentionOsNotification,
   deliverPluginOsNotification,
   deliverTerminalAttentionOsNotification,
@@ -44,6 +45,131 @@ function makeAgentAttentionParams(reason: "permission" | "error" | "finished", i
     },
   };
 }
+
+function foregroundFixture(serverId = "srv-1", seenAgentAttention = new Map<string, number>()) {
+  const state = {
+    active: true,
+    preferences: undefined as NotificationPreferences | undefined,
+    session: {
+      focusedAgentId: null as string | null,
+      focusedTerminalId: null as string | null,
+      agents: new Map<never, never>(),
+    },
+  };
+  const dismiss = vi.fn();
+  const show = vi.fn<Parameters<typeof createForegroundAttentionPresenter>[0]["show"]>(
+    () => dismiss,
+  );
+  const presenter = createForegroundAttentionPresenter({
+    serverId,
+    canPresent: () => state.active,
+    getSession: () => state.session,
+    getHostLabel: () => (serverId === "srv-1" ? "KeeFNAS" : "Other host"),
+    getPreferences: () => state.preferences,
+    getLabel: (key) => key,
+    seenAgentAttention,
+    show,
+  });
+  return { presenter, show, dismiss, state };
+}
+
+const terminalAttention = {
+  serverId: "srv-1",
+  terminalId: "term-1",
+  cwd: "/repo",
+  reason: "needs_input" as const,
+  title: "Daemon title",
+  body: "zsh",
+  shouldNotify: true,
+};
+
+describe("foreground attention toasts", () => {
+  it("uses saved event switches and only the daemon-selected live events without a push dependency", () => {
+    const { presenter, show, state } = foregroundFixture();
+    const agent = (reason: "permission" | "error" | "finished", shouldNotify = true) => ({
+      ...makeAgentAttentionParams(reason),
+      shouldNotify,
+    });
+    presenter.agent(agent("permission"));
+    state.preferences = DEFAULT_NOTIFICATION_PREFERENCES;
+    presenter.agent(agent("permission", false));
+    presenter.agent(agent("finished"));
+    presenter.terminal({ ...terminalAttention, reason: "finished" });
+    presenter.terminal({ ...terminalAttention, shouldNotify: false });
+    expect(show).not.toHaveBeenCalled();
+
+    presenter.agent(agent("permission"));
+    presenter.agent(agent("error"));
+    presenter.terminal(terminalAttention);
+    state.preferences = { ...DEFAULT_NOTIFICATION_PREFERENCES, enabled: false };
+    presenter.agent({ ...agent("error"), agentId: "another-agent" });
+    presenter.terminal(terminalAttention);
+    state.preferences = {
+      ...DEFAULT_NOTIFICATION_PREFERENCES,
+      events: {
+        ...DEFAULT_NOTIFICATION_PREFERENCES.events,
+        agentFinished: true,
+        terminalFinished: true,
+      },
+    };
+    presenter.agent(agent("finished"));
+    presenter.terminal({ ...terminalAttention, reason: "finished" });
+    expect(show.mock.calls.map(([label, options]) => [label, options?.variant])).toEqual([
+      ["agentPermission · KeeFNAS", "warning"],
+      ["agentError · KeeFNAS", "error"],
+      ["terminalNeedsInput · zsh · KeeFNAS", "warning"],
+      ["agentFinished · KeeFNAS", "success"],
+      ["terminalFinished · zsh · KeeFNAS", "success"],
+    ]);
+  });
+
+  it("does not display on a focused target, inactive app, mismatched host, or disposed session", () => {
+    const { presenter, show, dismiss, state } = foregroundFixture();
+    state.preferences = DEFAULT_NOTIFICATION_PREFERENCES;
+    const agent = { ...makeAgentAttentionParams("permission"), shouldNotify: true };
+    state.session.focusedAgentId = agent.agentId;
+    state.session.focusedTerminalId = terminalAttention.terminalId;
+    presenter.agent(agent);
+    presenter.terminal(terminalAttention);
+    state.session.focusedAgentId = null;
+    state.session.focusedTerminalId = null;
+    state.active = false;
+    presenter.agent(agent);
+    presenter.terminal(terminalAttention);
+    state.active = true;
+    presenter.terminal({ ...terminalAttention, serverId: "different-host" });
+    expect(show).not.toHaveBeenCalled();
+
+    presenter.terminal(terminalAttention);
+    presenter.dismiss();
+    presenter.dispose();
+    presenter.agent(agent);
+    presenter.terminal(terminalAttention);
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("deduplicates repeated agent attention for one host without dropping another host's event", () => {
+    const seen = new Map<string, number>();
+    const first = foregroundFixture("srv-1", seen);
+    const second = foregroundFixture("srv-2", seen);
+    first.state.preferences = DEFAULT_NOTIFICATION_PREFERENCES;
+    second.state.preferences = DEFAULT_NOTIFICATION_PREFERENCES;
+    const agent = { ...makeAgentAttentionParams("permission"), shouldNotify: true };
+    first.presenter.agent(agent);
+    first.presenter.agent(agent);
+    first.presenter.agent({ ...agent, timestamp: "invalid" });
+    second.presenter.agent(agent);
+    expect(first.show).toHaveBeenCalledExactlyOnceWith(
+      "agentPermission · KeeFNAS",
+      expect.anything(),
+    );
+    expect(second.show).toHaveBeenCalledExactlyOnceWith(
+      "agentPermission · Other host",
+      expect.anything(),
+    );
+  });
+});
 
 describe("session OS notification filtering", () => {
   it("normalizes notification preferences from query cache or falls back to defaults", () => {

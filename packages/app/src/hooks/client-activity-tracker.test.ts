@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ClientHeartbeatMessageSchema } from "@getpaseo/protocol/messages";
 import {
   ACTIVITY_HEARTBEAT_THROTTLE_MS,
   createClientActivityTracker,
@@ -68,6 +69,7 @@ function buildTracker(
     initialFocusedTerminalId: overrides.initialFocusedTerminalId ?? null,
     initialAppVisible: overrides.initialAppVisible ?? true,
     now: clock.now,
+    getForegroundNotifications: overrides.getForegroundNotifications,
     onAppResumed: overrides.onAppResumed,
   });
   return { tracker, client, clock };
@@ -86,6 +88,38 @@ describe("client activity tracker", () => {
       focusedAgentId: "agent-1",
       appVisible: true,
       lastActivityAt: new Date(START_MS + 5_250).toISOString(),
+    });
+  });
+
+  it("carries current foreground preferences without advancing real activity", () => {
+    let enabled = true;
+    const { tracker, client, clock } = buildTracker({
+      deviceType: "mobile",
+      getForegroundNotifications: () => ({ enabled, events: { agentFinished: false } }),
+    });
+    clock.advance(10 * 60_000);
+    tracker.sendHeartbeat();
+    expect(client.latest()).toMatchObject({
+      foregroundNotifications: { enabled: true, events: { agentFinished: false } },
+      lastActivityAt: new Date(START_MS).toISOString(),
+      appVisible: true,
+    });
+    const heartbeat = { type: "client_heartbeat" as const, ...client.latest() };
+    expect(ClientHeartbeatMessageSchema.parse(heartbeat)).toEqual(heartbeat);
+    const preForegroundSchema = ClientHeartbeatMessageSchema.omit({
+      foregroundNotifications: true,
+    });
+    const previousWireShape = preForegroundSchema.parse(heartbeat);
+    expect(previousWireShape).not.toHaveProperty("foregroundNotifications");
+    expect(ClientHeartbeatMessageSchema.parse(previousWireShape)).toEqual(previousWireShape);
+
+    enabled = false;
+    tracker.notifyAppVisibility(false);
+    tracker.sendHeartbeat();
+    expect(client.latest()).toMatchObject({
+      foregroundNotifications: { enabled: false, events: { agentFinished: false } },
+      lastActivityAt: new Date(START_MS).toISOString(),
+      appVisible: false,
     });
   });
 

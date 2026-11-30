@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeNotificationPlan,
+  FOREGROUND_HEARTBEAT_THRESHOLD_MS,
   isPushEligibleAttentionReason,
   type ClientPresenceState,
   PRESENCE_THRESHOLD_MS,
@@ -20,6 +21,65 @@ describe("computeNotificationPlan", () => {
   const nowMs = Date.parse("2026-04-19T12:00:00.000Z");
   const staleAtMs = nowMs - PRESENCE_THRESHOLD_MS - 1;
   const presentAtMs = nowMs - PRESENCE_THRESHOLD_MS + 1;
+
+  it("selects an enabled visible iPhone after a long idle, without outranking actual newer activity", () => {
+    const foreground = state({
+      lastActivityAtMs: staleAtMs,
+      foregroundNotification: { enabled: true, heartbeatReceivedAtMs: nowMs - 1_000 },
+    });
+    const input = {
+      focusTarget: { kind: "agent" as const, id: "agent-1" },
+      pushEligible: true,
+      nowMs,
+    };
+    expect(computeNotificationPlan({ ...input, allStates: [foreground] })).toEqual({
+      inAppRecipientIndex: 0,
+      shouldPush: false,
+    });
+    expect(
+      computeNotificationPlan({
+        ...input,
+        allStates: [foreground, state({ lastActivityAtMs: presentAtMs })],
+      }),
+    ).toEqual({ inAppRecipientIndex: 1, shouldPush: false });
+    expect(
+      computeNotificationPlan({
+        ...input,
+        allStates: [{ ...foreground, focusedAgentId: "agent-1" }],
+      }),
+    ).toEqual({ inAppRecipientIndex: null, shouldPush: false });
+  });
+
+  it.each([
+    state({
+      appVisible: false,
+      lastActivityAtMs: nowMs,
+      foregroundNotification: { enabled: true, heartbeatReceivedAtMs: nowMs },
+    }),
+    state({
+      lastActivityAtMs: nowMs,
+      foregroundNotification: { enabled: false, heartbeatReceivedAtMs: nowMs },
+    }),
+    state({
+      lastActivityAtMs: nowMs,
+      foregroundNotification: {
+        enabled: true,
+        heartbeatReceivedAtMs: nowMs - FOREGROUND_HEARTBEAT_THRESHOLD_MS - 1,
+      },
+    }),
+  ])(
+    "does not let a hidden, disabled, or stale foreground claimant suppress push: %j",
+    (client) => {
+      expect(
+        computeNotificationPlan({
+          allStates: [client],
+          focusTarget: null,
+          pushEligible: true,
+          nowMs,
+        }),
+      ).toEqual({ inAppRecipientIndex: null, shouldPush: true });
+    },
+  );
 
   it("does not suppress notifications when a focused client is stale", () => {
     const staleFocused = state({

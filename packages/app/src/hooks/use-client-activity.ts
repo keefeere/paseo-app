@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
+import { APP_SETTINGS_QUERY_KEY, type AppSettings } from "@/hooks/use-settings/storage";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { getIsElectron, isWeb, isNative } from "@/constants/platform";
 import { readDesktopSystemIdleTimeMs } from "@/desktop/electron/idle";
@@ -33,19 +35,45 @@ export function useClientActivity({
   const onAppResumedRef = useRef(onAppResumed);
   onAppResumedRef.current = onAppResumed;
 
-  const trackerRef = useRef<ClientActivityTracker | null>(null);
-  if (!trackerRef.current) {
-    trackerRef.current = createClientActivityTracker({
+  const queryClient = useQueryClient();
+  const trackerRef = useRef<{ client: DaemonClient; tracker: ClientActivityTracker } | null>(null);
+  if (trackerRef.current?.client !== client) {
+    trackerRef.current = {
       client,
-      deviceType: isWeb ? "web" : "mobile",
-      initialFocusedAgentId: focusedAgentId,
-      initialFocusedTerminalId: focusedTerminalId,
-      initialAppVisible: AppState.currentState === "active",
-      now: () => Date.now(),
-      onAppResumed: (awayMs) => onAppResumedRef.current?.(awayMs),
-    });
+      tracker: createClientActivityTracker({
+        client,
+        deviceType: isWeb ? "web" : "mobile",
+        initialFocusedAgentId: focusedAgentId,
+        initialFocusedTerminalId: focusedTerminalId,
+        initialAppVisible: AppState.currentState === "active",
+        now: () => Date.now(),
+        getForegroundNotifications:
+          Platform.OS === "ios"
+            ? () => {
+                const preferences =
+                  queryClient.getQueryData<AppSettings>(APP_SETTINGS_QUERY_KEY)?.notifications;
+                return preferences
+                  ? { enabled: preferences.enabled, events: preferences.events }
+                  : { enabled: false };
+              }
+            : undefined,
+        onAppResumed: (awayMs) => onAppResumedRef.current?.(awayMs),
+      }),
+    };
   }
-  const tracker = trackerRef.current;
+  const tracker = trackerRef.current.tracker;
+
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    const read = () => queryClient.getQueryData<AppSettings>(APP_SETTINGS_QUERY_KEY)?.notifications;
+    let last = read();
+    return queryClient.getQueryCache().subscribe(() => {
+      const next = read();
+      if (last === next) return;
+      last = next;
+      tracker.sendHeartbeat();
+    });
+  }, [queryClient, tracker]);
 
   // Track app visibility via AppState (native).
   useEffect(() => {

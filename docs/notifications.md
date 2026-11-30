@@ -25,6 +25,21 @@ so the daemon filters Expo pushes per token, while desktop and web clients filte
 in-app OS notifications locally before calling `sendOsNotification`. Notification
 generation and presence remain daemon concerns.
 
+## iOS in-app attention
+
+An active, connected iOS app can show a toast for an agent or terminal event
+without an APNs token or system notification permission. This uses the existing
+owned attention observation and the daemon's single `shouldNotify` recipient.
+Check the device's event switches and the focused agent or terminal before
+showing a toast; don't replay attention on reconnect or after leaving the app.
+
+The optional `client_heartbeat.foregroundNotifications` field lets the daemon
+consider an opted-in iPhone while its screen is still active, even after the
+user-activity timestamp ages out. Recent heartbeat receipt is proof of a live
+foreground candidate, not user interaction for recipient ranking. Older hosts
+ignore the field and retain their existing presence window. This path does not
+run in the background or on the lock screen.
+
 ## Mobile push registration
 
 A system notification permission and a daemon subscription are separate. On iOS,

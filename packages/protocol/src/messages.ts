@@ -3303,6 +3303,10 @@ export const ClientHeartbeatMessageSchema = z.object({
   lastActivityAt: z.string(),
   appVisible: z.boolean(),
   appVisibilityChangedAt: z.string().optional(),
+  foregroundNotifications: NotificationPreferencesSchema.pick({
+    enabled: true,
+    events: true,
+  }).optional(),
 });
 
 export const PingMessageSchema = z.object({
