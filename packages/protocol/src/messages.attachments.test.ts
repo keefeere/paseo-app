@@ -25,9 +25,9 @@ describe("shared messages attachments", () => {
           {
             id: "sha256-image",
             mimeType: "image/png",
-            source: "/paseo/conversation-images/sha256-image.png",
+            path: "/paseo/conversation-images/sha256-image.png",
             fileName: "screenshot.png",
-            byteSize: 42,
+            size: 42,
           },
         ],
       }),
@@ -40,9 +40,9 @@ describe("shared messages attachments", () => {
         {
           id: "sha256-image",
           mimeType: "image/png",
-          source: "/paseo/conversation-images/sha256-image.png",
+          path: "/paseo/conversation-images/sha256-image.png",
           fileName: "screenshot.png",
-          byteSize: 42,
+          size: 42,
         },
       ],
     });

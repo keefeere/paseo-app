@@ -7427,9 +7427,10 @@ test("canonical user messages retain durable submitted image references", async 
       images: [
         {
           id: "persisted-image",
+          fileName: "persisted-image.png",
           mimeType: "image/png",
-          source: join(workdir, "conversation-images", "persisted-image.png"),
-          byteSize: 3,
+          path: join(workdir, "conversation-images", "persisted-image.png"),
+          size: 3,
         },
       ],
     },
@@ -17139,7 +17140,7 @@ test("images in a steered prompt the provider never echoes are recovered by its 
     if (recovered?.type !== "user_message" || !recovered.images) {
       throw new Error("Steered prompt image was not recovered");
     }
-    expect(readFileSync(recovered.images[0].source, "utf8")).toBe("steered image bytes");
+    expect(readFileSync(recovered.images[0].path, "utf8")).toBe("steered image bytes");
 
     await restarted.closeAgent(agent.id);
     await restarted.flushForShutdown();
@@ -17200,12 +17201,22 @@ test("Pi provider replay recovers native images and prefers existing submitted a
     expect(extra).toEqual([]);
     if (native?.type !== "user_message" || !native.images) throw new Error("Missing native image");
     expect(native).toMatchObject({ messageId: "native", text: "" });
-    expect(native.images.map(({ source }) => readFileSync(source, "utf8"))).toEqual(["native"]);
+    expect(native.images.map(({ path: imagePath }) => readFileSync(imagePath, "utf8"))).toEqual([
+      "native",
+    ]);
     expect(stored).toEqual({
       type: "user_message",
       messageId: "submitted",
       text: "",
-      images: [submitted],
+      images: [
+        {
+          id: submitted.id,
+          fileName: submitted.fileName ?? submitted.source.split(/[\\/]/).pop() ?? submitted.id,
+          mimeType: submitted.mimeType,
+          size: submitted.byteSize ?? 0,
+          path: submitted.source,
+        },
+      ],
     });
     expect((await storage.get(agent.id))?.submittedMessageImages).toHaveLength(1);
 

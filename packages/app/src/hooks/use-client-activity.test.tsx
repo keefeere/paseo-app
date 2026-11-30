@@ -1,6 +1,8 @@
 /**
  * @vitest-environment jsdom
  */
+import type { ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,6 +32,13 @@ function createConnectedClient() {
   return { client, heartbeats };
 }
 
+function createWrapper() {
+  const queryClient = new QueryClient();
+  return function Wrapper({ children }: { children: ReactNode }) {
+    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  };
+}
+
 describe("useClientActivity on native", () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: START_MS });
@@ -41,8 +50,9 @@ describe("useClientActivity on native", () => {
 
   it("keeps a client reading one agent present while the user touches or types", () => {
     const { client, heartbeats } = createConnectedClient();
-    renderHook(() =>
-      useClientActivity({ client, focusedAgentId: "agent-1", focusedTerminalId: null }),
+    renderHook(
+      () => useClientActivity({ client, focusedAgentId: "agent-1", focusedTerminalId: null }),
+      { wrapper: createWrapper() },
     );
 
     vi.advanceTimersByTime(READING_WITHOUT_NAVIGATING_MS);
@@ -57,8 +67,9 @@ describe("useClientActivity on native", () => {
 
   it("stops reporting activity for a session after it unmounts", () => {
     const { client, heartbeats } = createConnectedClient();
-    const { unmount } = renderHook(() =>
-      useClientActivity({ client, focusedAgentId: "agent-1", focusedTerminalId: null }),
+    const { unmount } = renderHook(
+      () => useClientActivity({ client, focusedAgentId: "agent-1", focusedTerminalId: null }),
+      { wrapper: createWrapper() },
     );
     unmount();
     const sentBeforeActivity = heartbeats.length;

@@ -97,12 +97,12 @@ test("reads provider-only Pi images over daemon RPC after losing the warm previe
       expect([first.messageId, second.messageId]).toEqual(["first", "second"]);
       expect(first.images).toEqual(second.images);
       const [image] = first.images;
-      expect(image).toMatchObject({ id, mimeType: "image/png", byteSize: bytes.length });
-      expect(image.source).toMatch(/[\\/]paseo-attachments-/);
+      expect(image).toMatchObject({ id, mimeType: "image/png", size: bytes.length });
+      expect(image.path).toMatch(/[\\/]paseo-attachments[\\/]/);
       expect(
-        Buffer.from((await client.readFile(parse(image.source).root, image.source)).bytes),
+        Buffer.from((await client.readFile(parse(image.path).root, image.path)).bytes),
       ).toEqual(bytes);
-      return image.source;
+      return image.path;
     }
     const first = await start();
     let agentId: string;
