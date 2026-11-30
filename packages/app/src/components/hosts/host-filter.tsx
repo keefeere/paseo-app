@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type ReactElement } from "react";
 import { Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
 import { Server } from "lucide-react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { HOST_STATUS_DOT_SIZE } from "@/components/host-status-dot";
@@ -54,13 +55,12 @@ export function HostFilter({
   triggerTestID,
   hostOptionTestID,
 }: HostFilterProps): ReactElement {
+  // The label is translated outside React; subscribing re-renders this on a language change.
+  useTranslation();
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const filterAnchorRef = useRef<View>(null);
 
-  const selectedHostLabel = useMemo(
-    () => getHostPickerLabel(hosts, selectedHost, { includeAllHost }),
-    [hosts, includeAllHost, selectedHost],
-  );
+  const selectedHostLabel = getHostPickerLabel(hosts, selectedHost, { includeAllHost });
 
   const handleFilterOpen = useCallback(() => setIsFilterOpen(true), []);
   const showsAllHosts = selectedHost === ALL_HOSTS_OPTION_ID;

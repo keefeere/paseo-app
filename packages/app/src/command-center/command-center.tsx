@@ -351,6 +351,8 @@ interface CommandCenterState {
   rows: readonly CommandCenterListRow[];
   offsets: readonly number[];
   inputRef: React.RefObject<EditingTextInputHandle | null>;
+  /** Any source of this query's or tab's results is still loading. */
+  loading: boolean;
   fileSearchLoading: boolean;
   fileSearchError: string | null;
   messageSearchError: string | null;
@@ -610,6 +612,7 @@ function useCommandCenterState(
     rows: projection.rows,
     offsets: projection.offsets,
     inputRef,
+    loading,
     fileSearchLoading,
     fileSearchError,
     messageSearchError: messageSearch.error,
@@ -1071,10 +1074,10 @@ export function CommandCenter() {
   const keyExtractor = useCallback((row: CommandCenterListRow) => row.key, []);
   const empty = useMemo(
     () =>
-      state.fileSearchError || state.messageSearchError || state.fileSearchLoading ? null : (
+      state.fileSearchError || state.messageSearchError || state.loading ? null : (
         <Text style={styles.emptyText}>{t("shell.commandCenter.noMatches")}</Text>
       ),
-    [state.fileSearchError, state.fileSearchLoading, state.messageSearchError, t],
+    [state.fileSearchError, state.loading, state.messageSearchError, t],
   );
   const partialFooter = useMemo(
     () =>
@@ -1220,7 +1223,7 @@ export function CommandCenter() {
                 autoFocus
               />
               <FileSearchLoadingIndicator
-                loading={state.fileSearchLoading}
+                loading={state.loading}
                 label={t("shell.commandCenter.searchingFiles")}
               />
             </View>
@@ -1257,7 +1260,7 @@ export function CommandCenter() {
                   autoFocus
                 />
                 <FileSearchLoadingIndicator
-                  loading={state.fileSearchLoading}
+                  loading={state.loading}
                   label={t("shell.commandCenter.searchingFiles")}
                 />
               </View>

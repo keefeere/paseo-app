@@ -23,7 +23,9 @@ ownership and workspace recovery. Per-device two-knob notification preferences
 `register_push_token` (gated on `server_info.features.pushNotificationPreferences`)
 so the daemon filters Expo pushes per token, while desktop and web clients filter
 in-app OS notifications locally before calling `sendOsNotification`. Notification
-generation and presence remain daemon concerns.
+generation and presence remain daemon concerns; client presenters localize known
+English fallback bodies and ACP question suffixes via `localizeNotificationBody`
+(`packages/app/src/contexts/session-notifications.ts`) before displaying.
 
 ## iOS in-app attention
 

@@ -1610,12 +1610,6 @@ async function deletePaseoWorktreeAtRepositoryRoot({
       await pruneWorktreesBestEffort(cwd);
       return;
     }
-    const commit = await readWorktreeHead(resolvedWorktree);
-    if (commit) {
-      await runGitCommand(["update-ref", `refs/paseo/kept-commits/${commit}`, commit], {
-        cwd: resolvedWorktree,
-      });
-    }
   }
 
   if (cwd) {

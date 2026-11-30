@@ -65,7 +65,7 @@ function searchMessagePage(
  * enough to be worth another round trip. Pages are handed back as they arrive: a host that needs
  * tens of seconds to scan its chats should show the first hits, not a spinner.
  */
-async function searchHost(
+export async function searchHost(
   serverId: string,
   query: string,
   fuzzy: boolean,
@@ -82,6 +82,9 @@ async function searchHost(
     onPage(pageHits);
     cursor = payload.nextCursor;
     if (cursor === null || hits.length >= MESSAGE_SEARCH_PAGE_LIMIT) break;
+  }
+  if (cursor !== null) {
+    partial = true;
   }
   return { hits, partial };
 }
