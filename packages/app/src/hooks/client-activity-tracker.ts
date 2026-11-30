@@ -1,3 +1,5 @@
+import type { ClientHeartbeatMessage } from "@getpaseo/protocol/messages";
+
 export const HEARTBEAT_INTERVAL_MS = 15_000;
 export const ACTIVITY_HEARTBEAT_THROTTLE_MS = 5_000;
 export const DESKTOP_IDLE_POLL_INTERVAL_MS = 5_000;
@@ -9,6 +11,7 @@ export interface HeartbeatPayload {
   lastActivityAt: string;
   appVisible: boolean;
   appVisibilityChangedAt?: string;
+  foregroundNotifications?: ClientHeartbeatMessage["foregroundNotifications"];
 }
 
 export interface HeartbeatClient {
@@ -23,6 +26,7 @@ export interface ClientActivityTrackerInput {
   initialFocusedTerminalId: string | null;
   initialAppVisible: boolean;
   now: () => number;
+  getForegroundNotifications?: () => NonNullable<HeartbeatPayload["foregroundNotifications"]>;
   onAppResumed?: (awayMs: number) => void;
 }
 
@@ -57,6 +61,9 @@ export function createClientActivityTracker(
       lastActivityAt: new Date(lastActivityAtMs).toISOString(),
       appVisible,
       appVisibilityChangedAt: new Date(appVisibilityChangedAtMs).toISOString(),
+      ...(input.getForegroundNotifications
+        ? { foregroundNotifications: input.getForegroundNotifications() }
+        : {}),
     });
   }
 

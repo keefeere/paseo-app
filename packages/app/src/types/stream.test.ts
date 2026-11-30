@@ -1638,7 +1638,16 @@ describe("stream reducer canonical tool calls", () => {
         messageId: "provider-message-1",
         text: "",
         timestamp: new Date("2025-01-01T11:10:01Z"),
-        images: images.map((image) => ({ ...image, storageType: "daemon-upload" })),
+        images: [
+          {
+            id: "persisted-image",
+            fileName: "persisted-image.png",
+            mimeType: "image/png",
+            path: "/paseo/conversation-images/persisted-image.png",
+            size: 42,
+            storageType: "daemon-upload",
+          },
+        ],
       },
     ]);
   });

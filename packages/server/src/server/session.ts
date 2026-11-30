@@ -9,7 +9,14 @@ import {
   createWorkspaceBaseBranchService,
   type WorkspaceBaseBranchService,
 } from "./session/workspace-base-branch/service.js";
-import type { WorkspaceBaseBranchSetRequest } from "@getpaseo/protocol/messages";
+import type {
+  ClientHeartbeatMessage,
+  WorkspaceBaseBranchSetRequest,
+} from "@getpaseo/protocol/messages";
+import {
+  normalizeNotificationPreferences,
+  type NotificationPreferences,
+} from "@getpaseo/protocol/notification-preferences";
 
 import { searchTimeline } from "./agent/chat-search/index.js";
 import {
@@ -786,6 +793,8 @@ interface ClientActivity {
   lastActivityAt: Date;
   appVisible: boolean;
   appVisibilityChangedAt: Date;
+  foregroundNotifications?: NotificationPreferences;
+  heartbeatReceivedAtMs: number;
 }
 
 function resolveAgentSubscriptionSnapshotIds(
@@ -5743,14 +5752,7 @@ export class Session {
   /**
    * Handle client heartbeat for activity tracking
    */
-  private handleClientHeartbeat(msg: {
-    deviceType: "web" | "mobile";
-    focusedAgentId: string | null;
-    focusedTerminalId?: string | null;
-    lastActivityAt: string;
-    appVisible: boolean;
-    appVisibilityChangedAt?: string;
-  }): void {
+  private handleClientHeartbeat(msg: ClientHeartbeatMessage): void {
     const focusedTerminalId = msg.focusedTerminalId?.trim() || null;
     const appVisibilityChangedAt = msg.appVisibilityChangedAt
       ? new Date(msg.appVisibilityChangedAt)
@@ -5763,6 +5765,10 @@ export class Session {
       lastActivityAt: new Date(msg.lastActivityAt),
       appVisible: msg.appVisible,
       appVisibilityChangedAt,
+      heartbeatReceivedAtMs: Date.now(),
+      ...(msg.deviceType === "mobile" && msg.foregroundNotifications !== undefined
+        ? { foregroundNotifications: normalizeNotificationPreferences(msg.foregroundNotifications) }
+        : {}),
     };
     if (msg.appVisible && focusedTerminalId) {
       void this.clearFocusedTerminalAttention(focusedTerminalId);

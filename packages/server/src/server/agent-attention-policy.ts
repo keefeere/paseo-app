@@ -1,12 +1,15 @@
 import type { AgentAttentionReason } from "@getpaseo/protocol/agent-attention-notification";
 
 export const PRESENCE_THRESHOLD_MS = 180_000;
+// Allow a few of the app's 15s heartbeats to be delayed, without relying on its clock.
+export const FOREGROUND_HEARTBEAT_THRESHOLD_MS = 45_000;
 
 export interface ClientPresenceState {
   appVisible: boolean;
   lastActivityAtMs: number | null;
   focusedAgentId: string | null;
   focusedTerminalId: string | null;
+  foregroundNotification?: { enabled: boolean; heartbeatReceivedAtMs: number };
 }
 
 export type AttentionFocusTarget = { kind: "agent"; id: string } | { kind: "terminal"; id: string };
@@ -51,8 +54,14 @@ export function computeNotificationPlan({
   for (const [clientIndex, state] of allStates.entries()) {
     const clampedActivityAtMs =
       state.lastActivityAtMs === null ? null : Math.min(state.lastActivityAtMs, nowMs);
-    const isPresent =
-      clampedActivityAtMs !== null && nowMs - clampedActivityAtMs <= PRESENCE_THRESHOLD_MS;
+    // Opted-in mobile clients can render only while visible. An open iPhone can be
+    // unattended while a long agent turn runs without losing its place as a recipient.
+    const foreground = state.foregroundNotification;
+    const isPresent = foreground
+      ? foreground.enabled &&
+        state.appVisible &&
+        nowMs - foreground.heartbeatReceivedAtMs <= FOREGROUND_HEARTBEAT_THRESHOLD_MS
+      : clampedActivityAtMs !== null && nowMs - clampedActivityAtMs <= PRESENCE_THRESHOLD_MS;
 
     if (!isPresent) {
       continue;
@@ -62,9 +71,13 @@ export function computeNotificationPlan({
       return { inAppRecipientIndex: null, shouldPush: false };
     }
 
-    if (clampedActivityAtMs > mostRecentPresentAtMs) {
+    const rank =
+      clampedActivityAtMs !== null && Number.isFinite(clampedActivityAtMs)
+        ? clampedActivityAtMs
+        : Number.NEGATIVE_INFINITY;
+    if (mostRecentPresentIndex === null || rank > mostRecentPresentAtMs) {
       mostRecentPresentIndex = clientIndex;
-      mostRecentPresentAtMs = clampedActivityAtMs;
+      mostRecentPresentAtMs = rank;
     }
   }
 

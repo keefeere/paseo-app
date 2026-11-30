@@ -11,10 +11,16 @@ import {
   type NotificationPreferences,
 } from "@getpaseo/protocol/notification-preferences";
 import type { QueryClient } from "@tanstack/react-query";
+import type { ToastApi, ToastVariant } from "@/components/toast-host";
 import { APP_SETTINGS_QUERY_KEY, type AppSettings } from "@/hooks/use-settings/storage";
 import type { SessionState } from "@/stores/session-store";
 import type { StreamItem } from "@/types/stream";
 import { getIsAppActivelyVisible } from "@/utils/app-visibility";
+
+type AgentAttentionPayload = Extract<
+  SessionOutboundMessage,
+  { type: "agent_attention_required" }
+>["payload"];
 
 type TerminalAttentionPayload = Extract<
   SessionOutboundMessage,
@@ -103,6 +109,101 @@ export function resolveAgentAttentionNotification(
     assistantMessage: input.reason === "finished" ? input.assistantMessage : null,
     permissionRequest: input.reason === "permission" ? input.permissionRequest : null,
   });
+}
+
+const AGENT_FOREGROUND_LABELS = {
+  permission: "agentPermission",
+  error: "agentError",
+  finished: "agentFinished",
+} as const;
+const AGENT_FOREGROUND_VARIANTS = {
+  permission: "warning",
+  error: "error",
+  finished: "success",
+} as const;
+const TERMINAL_FOREGROUND_LABELS = {
+  needs_input: "terminalNeedsInput",
+  finished: "terminalFinished",
+} as const;
+
+export function createForegroundAttentionPresenter(input: {
+  serverId: string;
+  canPresent: () => boolean;
+  getSession: () =>
+    | Pick<SessionState, "focusedAgentId" | "focusedTerminalId" | "agents">
+    | undefined;
+  getHostLabel: () => string | undefined;
+  getPreferences: () => NotificationPreferences | undefined;
+  getLabel: (key: keyof NotificationPreferences["events"]) => string;
+  seenAgentAttention: Map<string, number>;
+  show: ToastApi["show"];
+}) {
+  let disposed = false;
+  let dismissCurrent: (() => void) | undefined;
+
+  const dismiss = () => {
+    dismissCurrent?.();
+    dismissCurrent = undefined;
+  };
+
+  const show = (
+    key: keyof NotificationPreferences["events"],
+    variant: ToastVariant,
+    name?: string,
+  ) => {
+    const label = [input.getLabel(key), name, input.getHostLabel()].filter(Boolean).join(" · ");
+    dismissCurrent = input.show(label, {
+      variant,
+      durationMs: 5000,
+      testID: "foreground-attention-toast",
+    });
+  };
+
+  const canDeliver = (event: Parameters<typeof shouldDeliverNotification>[1]) => {
+    if (disposed || !input.canPresent()) return false;
+    const preferences = input.getPreferences();
+    return preferences !== undefined && shouldDeliverNotification(preferences, event);
+  };
+
+  return {
+    agent(payload: AgentAttentionPayload) {
+      if (!payload.shouldNotify || !canDeliver({ kind: "agent", reason: payload.reason })) return;
+      const session = input.getSession();
+      if (session?.focusedAgentId === payload.agentId) return;
+      const timestamp = Date.parse(payload.timestamp);
+      const key = JSON.stringify([input.serverId, payload.agentId, payload.reason]);
+      if (
+        !Number.isFinite(timestamp) ||
+        timestamp <= (input.seenAgentAttention.get(key) ?? -Infinity)
+      )
+        return;
+      input.seenAgentAttention.set(key, timestamp);
+      show(
+        AGENT_FOREGROUND_LABELS[payload.reason],
+        AGENT_FOREGROUND_VARIANTS[payload.reason],
+        session?.agents.get(payload.agentId)?.title ?? undefined,
+      );
+    },
+    terminal(payload: TerminalAttentionPayload) {
+      if (
+        !payload.shouldNotify ||
+        (payload.serverId !== undefined && payload.serverId !== input.serverId) ||
+        !canDeliver({ kind: "terminal", reason: payload.reason })
+      )
+        return;
+      if (input.getSession()?.focusedTerminalId === payload.terminalId) return;
+      show(
+        TERMINAL_FOREGROUND_LABELS[payload.reason],
+        payload.reason === "needs_input" ? "warning" : "success",
+        payload.body,
+      );
+    },
+    dismiss,
+    dispose() {
+      disposed = true;
+      dismiss();
+    },
+  };
 }
 
 export function deliverAgentAttentionOsNotification(input: {

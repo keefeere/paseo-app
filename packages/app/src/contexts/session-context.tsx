@@ -1,6 +1,6 @@
 import { useRef, ReactNode, useCallback, useEffect } from "react";
 import { Buffer } from "buffer";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { isNative } from "@/constants/platform";
 import { observeOpenWorkspaceAgentIds } from "@/stores/workspace-layout-store";
 import { useQueryClient } from "@tanstack/react-query";
@@ -19,6 +19,7 @@ import type { SessionOutboundMessage } from "@getpaseo/protocol/messages";
 import { parseServerInfoStatusPayload } from "@getpaseo/protocol/messages";
 import type { AgentAttentionNotificationPayload } from "@getpaseo/protocol/agent-attention-notification";
 import {
+  createForegroundAttentionPresenter,
   deliverAgentAttentionOsNotification,
   deliverPluginOsNotification,
   deliverTerminalAttentionOsNotification,
@@ -47,6 +48,7 @@ import {
 import { derivePendingPermissionKey } from "@/utils/agent-snapshots";
 import { useToast } from "@/contexts/toast-context";
 import { toErrorMessage } from "@/utils/error-messages";
+import { APP_SETTINGS_QUERY_KEY, type AppSettings } from "@/hooks/use-settings/storage";
 import { showProviderNoticeToast } from "@/utils/provider-notice-toast";
 import { applyCheckoutStatusUpdateFromEvent } from "@/git/checkout-status-cache";
 import { resyncProviderSubagents, useProviderSubagentStore } from "@/subagents/provider-store";
@@ -165,6 +167,7 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
   );
   const _sessionStateTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const attentionNotifiedRef = useRef<Map<string, number>>(new Map());
+  const foregroundAttentionSeenRef = useRef<Map<string, number>>(new Map());
   const appStateRef = useRef(AppState.currentState);
   const viewedTimelineSyncRef = useRef<ViewedTimelineOwner | null>(null);
   const audioOutputBuffersRef = useRef<Map<string, BufferedAudioChunk[]>>(new Map());
@@ -375,6 +378,36 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
 
   // Daemon message handlers - directly update Zustand store
   useEffect(() => {
+    const foregroundAttention =
+      Platform.OS === "ios"
+        ? createForegroundAttentionPresenter({
+            serverId,
+            canPresent: () =>
+              AppState.currentState === "active" &&
+              client.isConnected &&
+              getHostRuntimeStore().getClient(serverId) === client,
+            getSession: () => useSessionStore.getState().sessions[serverId],
+            getHostLabel: () =>
+              getHostRuntimeStore()
+                .getHosts()
+                .find((host) => host.serverId === serverId)?.label,
+            getPreferences: () =>
+              queryClient.getQueryData<AppSettings>(APP_SETTINGS_QUERY_KEY)?.notifications,
+            getLabel: (key) => t(`settings.notifications.events.${key}.label`),
+            seenAgentAttention: foregroundAttentionSeenRef.current,
+            show: toast.show,
+          })
+        : null;
+    const appStateSubscription =
+      foregroundAttention &&
+      AppState.addEventListener("change", (state) => {
+        if (state !== "active") foregroundAttention.dismiss();
+      });
+    const unsubscribeForegroundConnection =
+      foregroundAttention &&
+      client.subscribeConnectionStatus((state) => {
+        if (state.status !== "connected") foregroundAttention.dismiss();
+      });
     const feeds = client.observeEvents(
       [
         "agent_attention_required",
@@ -401,7 +434,9 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
     const unsubAgentAttention = onFeed("agent_attention_required", (message) => {
       if (message.type !== "agent_attention_required") return;
       const notification = message.payload;
-      if (notification.shouldNotify) {
+      if (foregroundAttention) {
+        foregroundAttention.agent(notification);
+      } else if (notification.shouldNotify) {
         notifyAgentAttention(notification);
       }
     });
@@ -555,6 +590,10 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
       if (message.type !== "terminal_attention_required") {
         return;
       }
+      if (foregroundAttention) {
+        foregroundAttention.terminal(message.payload);
+        return;
+      }
       deliverTerminalAttentionOsNotification({
         serverId,
         payload: message.payload,
@@ -564,6 +603,9 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
     });
 
     return () => {
+      foregroundAttention?.dispose();
+      appStateSubscription?.remove();
+      unsubscribeForegroundConnection?.();
       void feeds
         .release()
         .catch((error) => console.warn("[Session] Failed to release feeds", error));
@@ -593,6 +635,7 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
     notifyAgentAttention,
     updateSessionServerInfo,
     toast,
+    t,
     voiceRuntime,
     voiceAudioEngine,
   ]);

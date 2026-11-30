@@ -115,6 +115,10 @@ import {
   type NotificationPlan,
 } from "./agent-attention-policy.js";
 import {
+  shouldDeliverNotification,
+  type NotificationKind,
+} from "@getpaseo/protocol/notification-preferences";
+import {
   buildAgentAttentionNotificationPayload,
   findLatestPermissionRequest,
 } from "@getpaseo/protocol/agent-attention-notification";
@@ -3108,7 +3112,11 @@ export class VoiceAssistantWebSocketServer {
     this.logger.info(loggedMetrics, "ws_runtime_metrics");
   }
 
-  private getClientActivityState(session: Session, source: object): ClientPresenceState {
+  private getClientActivityState(
+    session: Session,
+    source: object,
+    kind?: Exclude<NotificationKind, { kind: "plugin" }>,
+  ): ClientPresenceState {
     const activity = session.getClientActivity(source);
     if (!activity) {
       return {
@@ -3124,6 +3132,14 @@ export class VoiceAssistantWebSocketServer {
       focusedAgentId: activity.focusedAgentId,
       focusedTerminalId: activity.focusedTerminalId,
       lastActivityAtMs: activity.lastActivityAt.getTime(),
+      ...(kind && activity.foregroundNotifications
+        ? {
+            foregroundNotification: {
+              enabled: shouldDeliverNotification(activity.foregroundNotifications, kind),
+              heartbeatReceivedAtMs: activity.heartbeatReceivedAtMs,
+            },
+          }
+        : {}),
     };
   }
 
@@ -3137,6 +3153,7 @@ export class VoiceAssistantWebSocketServer {
     if (!agent?.workspaceId) {
       return;
     }
+    const assistantMessage = await this.agentManager.getLastAssistantMessage(params.agentId);
     const clientEntries: Array<{
       ws: WebSocketLike;
       state: ClientPresenceState;
@@ -3151,7 +3168,10 @@ export class VoiceAssistantWebSocketServer {
         continue;
       clientEntries.push({
         ws,
-        state: this.getClientActivityState(connection.session, ws),
+        state: this.getClientActivityState(connection.session, ws, {
+          kind: "agent",
+          reason: params.reason,
+        }),
       });
     }
 
@@ -3160,7 +3180,6 @@ export class VoiceAssistantWebSocketServer {
     );
     const allStates = notificationEntries.map((e) => e.state);
     const nowMs = Date.now();
-    const assistantMessage = await this.agentManager.getLastAssistantMessage(params.agentId);
     const notification = buildAgentAttentionNotificationPayload({
       reason: params.reason,
       serverId: this.serverId,
@@ -3279,7 +3298,10 @@ export class VoiceAssistantWebSocketServer {
       }
       clientEntries.push({
         ws,
-        state: this.getClientActivityState(connection.session, ws),
+        state: this.getClientActivityState(connection.session, ws, {
+          kind: "terminal",
+          reason: params.reason,
+        }),
       });
     }
 
