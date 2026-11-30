@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { collectRewindImageAttachments } from "./rewind-image-attachments";
 import type { AttachmentMetadata } from "@/attachments/types";
-import type { AgentTimelineImage } from "@getpaseo/protocol/agent-types";
-import type { UserMessageImage } from "@/types/stream";
+import type { DaemonUploadedImageAttachment, UserMessageImageAttachment } from "@/types/stream";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 
 const persistAttachmentFromBytes = vi.hoisted(() =>
@@ -32,12 +31,14 @@ beforeEach(() => {
 
 const HISTORY_IMAGE_SOURCE = "/home/keefeere/.paseo/conversation-images/c15bcb86.jpg";
 
-function historyImage(id: string): AgentTimelineImage {
+function historyImage(id: string): DaemonUploadedImageAttachment {
   return {
     id,
+    fileName: "c15bcb86.jpg",
     mimeType: "image/jpeg",
-    source: HISTORY_IMAGE_SOURCE,
-    byteSize: 2249963,
+    path: HISTORY_IMAGE_SOURCE,
+    size: 2249963,
+    storageType: "daemon-upload",
   };
 }
 
@@ -81,7 +82,7 @@ describe("collectRewindImageAttachments", () => {
   });
 
   test("keeps an already-local attachment as it is", async () => {
-    const local: UserMessageImage = {
+    const local: UserMessageImageAttachment = {
       id: "att_msg_1",
       mimeType: "image/png",
       storageType: "desktop-file",

@@ -277,7 +277,17 @@ export class PiHistoryMapper {
           type: "user_message",
           text,
           ...(messageId ? { messageId } : {}),
-          ...(images.length ? { images } : {}),
+          ...(images.length
+            ? {
+                images: images.map((image) => ({
+                  id: image.id,
+                  fileName: image.fileName ?? image.source.split(/[\\/]/).pop() ?? image.id,
+                  mimeType: image.mimeType,
+                  size: image.byteSize ?? 0,
+                  path: image.source,
+                })),
+              }
+            : {}),
         },
       },
       ...warning,

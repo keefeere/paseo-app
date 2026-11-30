@@ -5,7 +5,7 @@ import { JSDOM } from "jsdom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { AttachmentMetadata } from "@/attachments/types";
-import type { UserMessageImage } from "@/types/stream";
+import type { UserMessageImageAttachment } from "@/types/stream";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { useRewindAgentMutation } from "./use-rewind-agent-mutation";
 
@@ -101,7 +101,7 @@ function clientRecording(): DaemonClient {
 type RewindCaller = (input: {
   mode: "conversation" | "files" | "both";
   rewoundText: string;
-  images?: UserMessageImage[];
+  images?: UserMessageImageAttachment[];
 }) => Promise<void>;
 
 let captured: RewindCaller | null = null;
@@ -109,7 +109,7 @@ let captured: RewindCaller | null = null;
 async function runRewind(input: {
   client: DaemonClient;
   mode: "conversation" | "files" | "both";
-  images?: UserMessageImage[];
+  images?: UserMessageImageAttachment[];
 }) {
   function HookProbe() {
     const mutation = useRewindAgentMutation({
@@ -145,7 +145,16 @@ describe("useRewindAgentMutation", () => {
     await runRewind({
       client: clientRecording(),
       mode: "conversation",
-      images: [{ id: "c15bcb86", mimeType: "image/jpeg", source: "/home/keefeere/img.jpg" }],
+      images: [
+        {
+          id: "c15bcb86",
+          fileName: "img.jpg",
+          mimeType: "image/jpeg",
+          size: 42,
+          path: "/home/keefeere/img.jpg",
+          storageType: "daemon-upload",
+        },
+      ],
     });
 
     expect(order.steps).toEqual(["collect", "rewind", "timeline"]);
@@ -159,7 +168,16 @@ describe("useRewindAgentMutation", () => {
     await runRewind({
       client: clientRecording(),
       mode: "files",
-      images: [{ id: "c15bcb86", mimeType: "image/jpeg", source: "/home/keefeere/img.jpg" }],
+      images: [
+        {
+          id: "c15bcb86",
+          fileName: "img.jpg",
+          mimeType: "image/jpeg",
+          size: 42,
+          path: "/home/keefeere/img.jpg",
+          storageType: "daemon-upload",
+        },
+      ],
     });
 
     expect(order.steps).toEqual(["rewind"]);

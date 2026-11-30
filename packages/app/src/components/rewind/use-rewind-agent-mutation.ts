@@ -5,7 +5,7 @@ import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-quer
 import { useToast } from "@/contexts/toast-context";
 import type { AttachmentMetadata } from "@/attachments/types";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
-import type { UserMessageImage } from "@/types/stream";
+import type { UserMessageImageAttachment } from "@/types/stream";
 import type { RewindMode } from "./use-rewind-capabilities";
 import { useRewindComposerRestore } from "./composer-restore";
 import { collectRewindImageAttachments } from "./rewind-image-attachments";
@@ -24,7 +24,7 @@ interface UseRewindAgentMutationInput {
 interface RewindAgentInput {
   mode: RewindMode;
   rewoundText: string;
-  images?: UserMessageImage[];
+  images?: UserMessageImageAttachment[];
 }
 
 export function useRewindAgentMutation(input: UseRewindAgentMutationInput): {

@@ -2,6 +2,8 @@ import { useDisclosureHold } from "@/agent-stream/disclosure";
 import { MessagePreview, MessageSender } from "@/components/user-message";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { getAgentAttachmentPillContent } from "@/attachments/attachment-pill-content";
+import type { AttachmentMetadata } from "@/attachments/types";
+import { useDaemonUploadedImage } from "@/attachments/use-daemon-uploaded-image";
 import { AssistantForkMenu, type AssistantForkTarget } from "@/components/assistant-fork-menu";
 import { TurnMetricsButton } from "@/components/turn-metrics";
 import { AttachmentLightbox, type ImageLightboxSource } from "@/components/attachment-lightbox";
@@ -29,13 +31,12 @@ import { useRevealedText, type MarkdownPhase } from "@/hooks/use-revealed-text";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 import { inlineUnistylesStyle } from "@/styles/unistyles-inline-style";
 import { buildToolCallPresentation } from "@/tool-calls/presentation";
-import type { TaskActivity, TodoEntry, UserMessageImage } from "@/types/stream";
-import type { AttachmentMetadata } from "@/attachments/types";
-import { persistAttachmentFromBytes } from "@/attachments/service";
-import { useRetainedAttachment } from "@/attachments/use-retained-attachment";
-import { createAssistantImageFileAcquisition } from "@/assistant-image/file-acquisition";
-import { resolveAssistantImageSource } from "@/utils/assistant-image-source";
-import { useFetchQuery } from "@/data/query";
+import type {
+  DaemonUploadedImageAttachment,
+  TaskActivity,
+  TodoEntry,
+  UserMessageImageAttachment,
+} from "@/types/stream";
 import { setAssistantMessageHeight } from "@/utils/assistant-message-height-estimate";
 import { isRenderProfileEnabled } from "@/utils/render-profiler";
 import { writeMarkdownToRichClipboard } from "@/utils/rich-clipboard";
@@ -48,7 +49,6 @@ import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { AgentMessage } from "@getpaseo/protocol/agent-message";
 import type {
   AgentCapabilityFlags,
-  AgentTimelineImage,
   AgentMetric,
   ToolCallDetail,
 } from "@getpaseo/protocol/agent-types";
@@ -118,7 +118,7 @@ interface UserMessageProps {
   agentId?: string;
   messageId?: string;
   message: string;
-  images?: UserMessageImage[];
+  images?: UserMessageImageAttachment[];
   attachments?: AgentAttachment[];
   timestamp: number;
   capabilities?: AgentCapabilityFlags;
@@ -366,7 +366,7 @@ const userMessageStylesheet = StyleSheet.create((theme) => ({
   imagePreviewSpacing: {
     marginBottom: theme.spacing[2],
   },
-  remoteImageThumbnail: {
+  daemonImagePlaceholder: {
     width: 48,
     height: 48,
     backgroundColor: theme.colors.surface1,
@@ -398,13 +398,17 @@ const userMessageStylesheet = StyleSheet.create((theme) => ({
   },
 }));
 
-interface UserMessageImagePillProps {
+interface LocalUserMessageImagePillProps {
   image: AttachmentMetadata;
   onOpen: (image: AttachmentMetadata) => void;
   accessibilityLabel: string;
 }
 
-function UserMessageImagePill({ image, onOpen, accessibilityLabel }: UserMessageImagePillProps) {
+function LocalUserMessageImagePill({
+  image,
+  onOpen,
+  accessibilityLabel,
+}: LocalUserMessageImagePillProps) {
   const handlePress = useCallback(() => {
     onOpen(image);
   }, [onOpen, image]);
@@ -415,74 +419,75 @@ function UserMessageImagePill({ image, onOpen, accessibilityLabel }: UserMessage
   );
 }
 
-function isRemoteUserMessageImage(image: UserMessageImage): image is AgentTimelineImage {
-  return "source" in image;
+interface DaemonUserMessageImagePillProps {
+  image: DaemonUploadedImageAttachment;
+  client?: DaemonClient | null;
+  serverId?: string;
+  onOpen: (image: AttachmentMetadata) => void;
+  accessibilityLabel: string;
 }
 
-function RemoteUserMessageImagePill({
+function DaemonUserMessageImagePill({
   image,
-  occurrenceKey,
   client,
-  workspaceRoot,
   serverId,
   onOpen,
   accessibilityLabel,
-}: {
-  image: AgentTimelineImage;
-  occurrenceKey: string;
-  client?: DaemonClient | null;
-  workspaceRoot?: string;
-  serverId?: string;
-  onOpen: (metadata: AttachmentMetadata) => void;
-  accessibilityLabel: string;
-}) {
-  // History images live in the daemon's conversation image store; read them like any other
-  // assistant image and keep them as local attachments for the thumbnail and lightbox.
-  const acquisition = useMemo(
-    () =>
-      createAssistantImageFileAcquisition({
-        port: client
-          ? {
-              readFile: (cwd, path) => client.readFile(cwd, path),
-              persist: persistAttachmentFromBytes,
-            }
-          : null,
-        resolution: resolveAssistantImageSource({ source: image.source, workspaceRoot }),
-        serverId,
-        occurrenceKey,
-        unavailableMessage: "Image unavailable",
-      }),
-    [client, image.source, workspaceRoot, serverId, occurrenceKey],
-  );
-  const query = useFetchQuery({
-    queryKey: ["userMessageImage", acquisition?.key ?? image.source],
-    queryFn: async () => {
-      if (!acquisition) throw new Error("Image unavailable");
-      return acquisition.locate();
-    },
-    enabled: acquisition !== null,
-    immutableWhen: () => true,
-    dataShape: "value",
-    retry: false,
-  });
-  const metadata = query.data ?? null;
-  // The pill holds the file for as long as the row is on screen; GC deletes `preview_*` ids that no
-  // stream row references, which is what makes a history thumbnail stop resolving.
-  useRetainedAttachment(metadata);
+}: DaemonUserMessageImagePillProps) {
+  const resolved = useDaemonUploadedImage({ image, client, serverId });
   const handlePress = useCallback(() => {
-    if (metadata) onOpen(metadata);
-  }, [onOpen, metadata]);
+    if (resolved) {
+      onOpen(resolved);
+    }
+  }, [onOpen, resolved]);
+  if (!resolved) {
+    return (
+      <AttachmentFrame accessibilityLabel={accessibilityLabel}>
+        <View style={userMessageStylesheet.daemonImagePlaceholder} />
+      </AttachmentFrame>
+    );
+  }
   return (
     <AttachmentFrame onPress={handlePress} accessibilityLabel={accessibilityLabel}>
-      {metadata ? (
-        <AttachmentThumbnail metadata={metadata} />
-      ) : (
-        <View style={userMessageStylesheet.remoteImageThumbnail} />
-      )}
+      <AttachmentThumbnail metadata={resolved} />
     </AttachmentFrame>
   );
 }
 
+interface UserMessageImagePillProps {
+  image: UserMessageImageAttachment;
+  client?: DaemonClient | null;
+  serverId?: string;
+  onOpen: (image: AttachmentMetadata) => void;
+  accessibilityLabel: string;
+}
+
+function UserMessageImagePill({
+  image,
+  client,
+  serverId,
+  onOpen,
+  accessibilityLabel,
+}: UserMessageImagePillProps) {
+  if (image.storageType === "daemon-upload") {
+    return (
+      <DaemonUserMessageImagePill
+        image={image}
+        client={client}
+        serverId={serverId}
+        onOpen={onOpen}
+        accessibilityLabel={accessibilityLabel}
+      />
+    );
+  }
+  return (
+    <LocalUserMessageImagePill
+      image={image}
+      onOpen={onOpen}
+      accessibilityLabel={accessibilityLabel}
+    />
+  );
+}
 const MESSAGE_TEXT_DATASET = { messageText: "true" };
 
 export const UserMessage = memo(function UserMessage({
@@ -506,11 +511,11 @@ export const UserMessage = memo(function UserMessage({
   const isCompact = useIsCompactFormFactor();
   const { t } = useTranslation();
   const [isHovered, setIsHovered] = useState(false);
-  const [lightboxSource, setLightboxSource] = useState<ImageLightboxSource | null>(null);
-  const handleLightboxClose = useCallback(() => setLightboxSource(null), []);
-  const handleOpenLocalImage = useCallback(
-    (metadata: AttachmentMetadata) => setLightboxSource({ type: "attachment", metadata }),
-    [],
+  const [lightboxMetadata, setLightboxMetadata] = useState<AttachmentMetadata | null>(null);
+  const handleLightboxClose = useCallback(() => setLightboxMetadata(null), []);
+  const lightboxSource = useMemo<ImageLightboxSource | null>(
+    () => (lightboxMetadata ? { type: "attachment", metadata: lightboxMetadata } : null),
+    [lightboxMetadata],
   );
   const resolvedDisableOuterSpacing = useDisableOuterSpacing(disableOuterSpacing);
   const hasText = message.trim().length > 0;
@@ -586,27 +591,16 @@ export const UserMessage = memo(function UserMessage({
           <MessagePreview itemId={itemId}>
             {hasImages ? (
               <View style={imagePreviewContainerStyle}>
-                {images.map((image) =>
-                  isRemoteUserMessageImage(image) ? (
-                    <RemoteUserMessageImagePill
-                      key={image.id}
-                      image={image}
-                      occurrenceKey={`user:${agentId ?? "unknown"}:${messageId ?? "unknown"}:${image.id}`}
-                      client={client}
-                      workspaceRoot={workspaceRoot}
-                      serverId={serverId}
-                      onOpen={handleOpenLocalImage}
-                      accessibilityLabel={t("composer.attachments.openImage")}
-                    />
-                  ) : (
-                    <UserMessageImagePill
-                      key={image.id}
-                      image={image}
-                      onOpen={handleOpenLocalImage}
-                      accessibilityLabel={t("composer.attachments.openImage")}
-                    />
-                  ),
-                )}
+                {images.map((image) => (
+                  <UserMessageImagePill
+                    key={image.id}
+                    image={image}
+                    client={client}
+                    serverId={serverId}
+                    onOpen={setLightboxMetadata}
+                    accessibilityLabel={t("composer.attachments.openImage")}
+                  />
+                ))}
               </View>
             ) : null}
             {hasAttachments ? (
@@ -2394,7 +2388,6 @@ function areExpandableBadgePropsEqual(previous: ExpandableBadgeProps, next: Expa
 }
 
 interface ToolCallProps {
-  agentMessage?: AgentMessage;
   serverId?: string;
   toolName: string;
   args?: unknown;
@@ -2417,7 +2410,6 @@ interface ToolCallProps {
 }
 
 export const ToolCall = memo(function ToolCall({
-  agentMessage,
   serverId,
   toolName,
   args,
@@ -2466,7 +2458,6 @@ export const ToolCall = memo(function ToolCall({
   const presentation = useMemo(
     () =>
       buildToolCallPresentation({
-        agentMessage,
         toolName,
         status,
         error: error ?? null,
@@ -2476,7 +2467,7 @@ export const ToolCall = memo(function ToolCall({
         targetAgentTitle,
         resolveIcon: resolveToolCallIcon,
       }),
-    [toolName, status, error, effectiveDetail, metadata, cwd, agentMessage, targetAgentTitle],
+    [toolName, status, error, effectiveDetail, metadata, cwd, targetAgentTitle],
   );
   const handleOpenFile = useMemo(() => {
     const openFilePath = presentation.openFilePath;
@@ -2587,7 +2578,6 @@ export const ToolCall = memo(function ToolCall({
 function areToolCallPropsEqual(previous: ToolCallProps, next: ToolCallProps) {
   if (previous.toolName !== next.toolName) return false;
   if (previous.serverId !== next.serverId) return false;
-  if (previous.agentMessage !== next.agentMessage) return false;
   if (previous.args !== next.args) return false;
   if (previous.result !== next.result) return false;
   if (previous.error !== next.error) return false;

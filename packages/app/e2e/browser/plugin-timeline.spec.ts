@@ -18,6 +18,9 @@ import {
   expectBothConsecutiveTools,
   trackPluginChatRecovery,
   reconnectPluginChat,
+  withRepeatedOutputTimeline,
+  readOldestPluginReplacement,
+  expectOldestPluginReplacementReadable,
 } from "../support/helpers/plugin-timeline";
 
 for (const width of [1100, 390]) {
@@ -150,5 +153,17 @@ test("plugin-transformed assistant reply keeps copy, fork, and turn duration in 
     await forkMostRecentAssistantTurnToNewTab(page);
     await expectChatHistoryAttachment(page);
     expect(await forkAttachment.waitForText()).toContain(ASSISTANT_TEXT);
+  });
+});
+
+test("keeps older plugin replacements readable when source messages reuse local output IDs", async ({
+  page,
+}, info) => {
+  await withRepeatedOutputTimeline(page, info, async () => {
+    await readOldestPluginReplacement(page);
+    await expectOldestPluginReplacementReadable(page);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await readOldestPluginReplacement(page);
+    await expectOldestPluginReplacementReadable(page);
   });
 });

@@ -12,6 +12,9 @@ import {
   type PiCapturedUserMessageEntry,
 } from "./history-mapper.js";
 import type { PiAgentMessage } from "./rpc-types.js";
+import { isolatePaseoHome } from "../../../../test-utils/isolated-paseo-home.js";
+
+isolatePaseoHome();
 
 async function collectHistory(
   messages: PiAgentMessage[],
@@ -74,7 +77,7 @@ describe("Pi history mapper", () => {
     expect(mixed).toMatchObject({ text: "inspect", messageId: "mixed" });
     expect(imageOnly.images?.map((entry) => entry.id)).toEqual(ids);
     expect(mixed.images).toEqual(imageOnly.images?.slice(1));
-    expect(await Promise.all(imageOnly.images.map((entry) => readFile(entry.source)))).toEqual([
+    expect(await Promise.all(imageOnly.images.map((entry) => readFile(entry.path)))).toEqual([
       first,
       second,
     ]);
@@ -120,7 +123,20 @@ describe("Pi history mapper", () => {
       {
         type: "timeline",
         provider: "pi",
-        item: { type: "user_message", text: "", messageId: "native-id", images },
+        item: {
+          type: "user_message",
+          text: "",
+          messageId: "native-id",
+          images: [
+            {
+              id: "store-id",
+              fileName: "image.png",
+              mimeType: "image/png",
+              size: 0,
+              path: "/store/image.png",
+            },
+          ],
+        },
       },
     ]);
     expect(onUserImageError).not.toHaveBeenCalled();
@@ -153,8 +169,14 @@ describe("Pi history mapper", () => {
     if (event?.type !== "timeline" || event.item.type !== "user_message" || !event.item.images)
       throw new Error("Missing image row");
     expect(event.item.images.map(({ id }) => id)).toEqual([hash(native), hash(persisted)]);
-    expect(event.item.images[1]).toEqual(submitted);
-    expect(await readFile(event.item.images[0].source)).toEqual(native);
+    expect(event.item.images[1]).toEqual({
+      id: submitted.id,
+      fileName: "image.png",
+      mimeType: "image/png",
+      size: 0,
+      path: "/store/image.png",
+    });
+    expect(await readFile(event.item.images[0].path)).toEqual(native);
   });
 
   test("bounds image work across a replay while preserving subsequent text rows", async () => {
@@ -221,7 +243,7 @@ describe("Pi history mapper", () => {
     const [event] = events;
     if (event?.type !== "timeline" || event.item.type !== "user_message" || !event.item.images)
       throw new Error("Missing in-budget attachment");
-    expect(event.item.images.map(({ byteSize }) => byteSize)).toEqual([1]);
+    expect(event.item.images.map(({ size }) => size)).toEqual([1]);
   });
 
   test("renders visible custom messages as completed tools and hides private context", async () => {
@@ -545,6 +567,59 @@ test("replays both sides of compaction with native IDs and isolates rewound bran
       { type: "custom", id: "r2", parentId: "a1", customType: "paseo_rewind" },
     ]).userEntries.map((entry) => entry.id),
   ).toEqual(["u1"]);
+});
+
+test("keeps saved messages when auto-title metadata has no ID", () => {
+  const userMessage = { role: "user", content: "hello" };
+  const rows = [
+    { type: "session", version: 3, id: "session" },
+    { type: "session_info", name: "Automatic title", autoTitle: true },
+    { type: "message", id: "u1", parentId: null, message: userMessage },
+    { type: "session_info", name: "Updated title", autoTitle: true },
+  ];
+
+  const history = readPiTranscript(rows.map((row) => JSON.stringify(row)).join("\n"));
+  expect(history.messages).toEqual([userMessage]);
+  expect(history.userEntries).toEqual([{ id: "u1", text: "hello" }]);
+});
+
+test("replays the active branch rooted at a model change without a parent ID", () => {
+  const userMessage = { role: "user", content: "after reopening" };
+  const rows = [
+    { type: "session", version: 3, id: "session" },
+    {
+      type: "message",
+      id: "old",
+      parentId: null,
+      message: { role: "user", content: "old branch" },
+    },
+    { type: "session_info", name: "Automatic title", autoTitle: true },
+    { type: "model_change", id: "model", provider: "test", modelId: "test-model" },
+    { type: "message", id: "u1", parentId: "model", message: userMessage },
+  ];
+
+  const history = readPiTranscript(rows.map((row) => JSON.stringify(row)).join("\n"));
+  expect(history.messages).toEqual([userMessage]);
+  expect(history.userEntries).toEqual([{ id: "u1", text: "after reopening" }]);
+});
+
+test("replays a message that Pi writes without a parent ID after an ID-less title", () => {
+  const userMessage = { role: "user", content: "after reopening" };
+  const rows = [
+    { type: "session", version: 3, id: "session" },
+    {
+      type: "message",
+      id: "old",
+      parentId: null,
+      message: { role: "user", content: "old branch" },
+    },
+    { type: "session_info", name: "Automatic title", autoTitle: true },
+    { type: "message", id: "u1", message: userMessage },
+  ];
+
+  const history = readPiTranscript(rows.map((row) => JSON.stringify(row)).join("\n"));
+  expect(history.messages).toEqual([userMessage]);
+  expect(history.userEntries).toEqual([{ id: "u1", text: "after reopening" }]);
 });
 
 test("preserves native custom entries and legacy linear messages without inventing native IDs", async () => {

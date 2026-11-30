@@ -1,9 +1,14 @@
 import type {
-  AgentTimelineImage,
   AgentTimelineItem,
   ToolCallTimelineItem,
+  UploadedImage,
 } from "@getpaseo/protocol/agent-types";
-import type { AgentToolCallData, PluginTimelineStreamItem, StreamItem } from "@/types/stream";
+import type {
+  AgentToolCallData,
+  DaemonUploadedImageAttachment,
+  PluginTimelineStreamItem,
+  StreamItem,
+} from "@/types/stream";
 import { cloneAndFreeze } from "../freeze";
 import type { TimelineItemTransform } from "./model";
 
@@ -14,14 +19,27 @@ const projectionCache = new WeakMap<
   WeakMap<StreamItem, Partial<Record<AssistantPhase, StreamItem[]>>>
 >();
 
-function isAgentTimelineImage(image: unknown): image is AgentTimelineImage {
+function isDaemonUploadedImage(image: unknown): image is DaemonUploadedImageAttachment {
   if (!image || typeof image !== "object") return false;
   const candidate = image as Record<string, unknown>;
   return (
+    candidate.storageType === "daemon-upload" &&
     typeof candidate.id === "string" &&
+    typeof candidate.fileName === "string" &&
     typeof candidate.mimeType === "string" &&
-    typeof candidate.source === "string"
+    typeof candidate.size === "number" &&
+    typeof candidate.path === "string"
   );
+}
+
+function toProjectedUploadedImage(image: DaemonUploadedImageAttachment): UploadedImage {
+  return {
+    id: image.id,
+    fileName: image.fileName,
+    mimeType: image.mimeType,
+    size: image.size,
+    path: image.path,
+  };
 }
 
 function sourceToolCallTimelineItem(data: AgentToolCallData): ToolCallTimelineItem {
@@ -57,10 +75,10 @@ function sourceTimelineItem(item: StreamItem): AgentTimelineItem | null {
         // already drawing the picture inline.
         ...(item.images
           ? {
-              // Only daemon-stored images match the AgentTimelineImage contract plugins
+              // Only daemon-stored images match the UploadedImage contract plugins
               // see. Local attachment metadata is a different shape and must not be
               // projected as a daemon image.
-              images: item.images.filter(isAgentTimelineImage),
+              images: item.images.filter(isDaemonUploadedImage).map(toProjectedUploadedImage),
             }
           : {}),
       };
@@ -119,7 +137,9 @@ function transformSourceItem(
   return transformed.map((pluginItem) => {
     const projected: PluginTimelineStreamItem = {
       kind: "plugin",
-      id: `${pluginItem.pluginId}/${pluginItem.id}`,
+      // Output IDs are local to a source item. Encode each part so separators in
+      // source or output IDs cannot alias another replacement.
+      id: JSON.stringify([pluginItem.pluginId, item.id, pluginItem.id]),
       source: item,
       timestamp: item.timestamp,
       pluginId: pluginItem.pluginId,

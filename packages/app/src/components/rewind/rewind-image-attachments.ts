@@ -2,7 +2,7 @@ import { persistAttachmentFromBytes } from "@/attachments/service";
 import type { AttachmentMetadata } from "@/attachments/types";
 import { createAssistantImageFileAcquisition } from "@/assistant-image/file-acquisition";
 import { resolveAssistantImageSource } from "@/utils/assistant-image-source";
-import type { UserMessageImage } from "@/types/stream";
+import type { UserMessageImageAttachment } from "@/types/stream";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 
 /**
@@ -11,7 +11,7 @@ import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
  * have to be copied to local attachments before the rewind call, not after.
  */
 export interface CollectRewindImageAttachmentsInput {
-  images: UserMessageImage[];
+  images: UserMessageImageAttachment[];
   agentId?: string;
   messageId?: string;
   serverId?: string;
@@ -34,7 +34,7 @@ export async function collectRewindImageAttachments(
   const attachments: AttachmentMetadata[] = [];
 
   for (const image of input.images) {
-    if ("source" in image) {
+    if (image.storageType === "daemon-upload") {
       const occurrenceKey = createRewindImageOccurrenceKey({
         agentId: input.agentId,
         messageId: input.messageId,
@@ -53,7 +53,7 @@ export async function collectRewindImageAttachments(
             }
           : null,
         resolution: resolveAssistantImageSource({
-          source: image.source,
+          source: image.path,
           workspaceRoot: input.workspaceRoot,
         }),
         serverId: input.serverId,
