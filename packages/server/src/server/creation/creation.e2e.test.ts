@@ -155,7 +155,7 @@ test("reads provider-only Pi images over daemon RPC after losing the warm previe
       await restarted.close();
     }
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }, 60_000);
 
