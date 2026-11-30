@@ -141,6 +141,18 @@ export interface StreamingConfig {
      */
     codeBlockMode?: 'hidden' | 'progressive';
 }
+export interface HighlightRange {
+    start: number;
+    length: number;
+}
+export interface HighlightRangesConfig {
+    blockText?: string;
+    occurrenceIndex?: number;
+    expectedMatchCount?: number;
+    ranges: readonly HighlightRange[];
+    backgroundColor?: ColorValue;
+    color?: ColorValue;
+}
 export interface EnrichedMarkdownTextProps extends Omit<ViewProps, 'style'> {
     /**
      * Markdown content to render.
@@ -517,5 +529,11 @@ export interface EnrichedMarkdownTextProps extends Omit<ViewProps, 'style'> {
      * @default 'tail'
      */
     ellipsizeMode?: 'head' | 'middle' | 'tail' | 'clip';
+    /**
+     * Transient programmatic highlight ranges applied visually without mutating source Markdown,
+     * copy output, text selection, or layout metrics.
+     * @platform ios, android
+     */
+    highlightRanges?: HighlightRangesConfig | null;
 }
 //# sourceMappingURL=MarkdownTextProps.d.ts.map

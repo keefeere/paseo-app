@@ -31,6 +31,7 @@ import com.swmansion.enriched.markdown.utils.common.parseImageRequestHeaders
 import com.swmansion.enriched.markdown.utils.common.parseLinkPillContent
 import com.swmansion.enriched.markdown.utils.common.parseLinkRecognition
 import com.swmansion.enriched.markdown.utils.common.parseMd4cFlags
+import com.swmansion.enriched.markdown.utils.common.parseSearchHighlightConfig
 import com.swmansion.enriched.markdown.utils.common.parseSelectionMenuConfig
 import com.swmansion.enriched.markdown.utils.text.interaction.TaskListToggleUtils
 
@@ -370,6 +371,14 @@ class EnrichedMarkdownManager :
   ) {
     if (view == null) return
     view.setAccessibilityLabels(parseAccessibilityLabels(value))
+  }
+
+  @ReactProp(name = "highlightRanges")
+  override fun setHighlightRanges(
+    view: EnrichedMarkdown?,
+    value: ReadableMap?,
+  ) {
+    view?.setSearchHighlight(parseSearchHighlightConfig(value))
   }
 
   override fun setPadding(

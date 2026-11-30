@@ -1,6 +1,14 @@
 import { memo, useMemo, useState, type ComponentProps } from "react";
-import { EnrichedMarkdownText, type LinkPressEvent } from "react-native-enriched-markdown";
+import {
+  EnrichedMarkdownText,
+  type HighlightRangesConfig,
+  type LinkPressEvent,
+} from "react-native-enriched-markdown";
 import { withUnistyles } from "react-native-unistyles";
+import {
+  resolveNativeSegmentHighlight,
+  type ResolvedSearchHighlight,
+} from "@/agent-stream/search-highlight/provenance";
 import {
   useAssistantFileLinkActions,
   useAssistantFileLinkEnvironment,
@@ -67,6 +75,10 @@ export interface MarkdownRendererProps extends MarkdownImageContext {
    * a paragraph join as they do on its forge.
    */
   external?: boolean;
+  /**
+   * Transient provenanced search-match highlight (native only; web uses `CSS.highlights`).
+   */
+  searchHighlight?: ResolvedSearchHighlight | null;
 }
 
 /** All Markdown surfaces share the same engine and source adaptation. */
@@ -82,8 +94,8 @@ export const MarkdownRenderer = memo(function MarkdownRenderer(props: MarkdownRe
   if (!streaming || boundary === 0) return <Part {...props} />;
   return (
     <MarkdownBlockStack>
-      <Part {...props} text={props.text.slice(0, boundary)} />
-      <Part {...props} text={props.text.slice(boundary)} />
+      <Part {...props} searchHighlight={null} text={props.text.slice(0, boundary)} />
+      <Part {...props} searchHighlight={null} text={props.text.slice(boundary)} />
     </MarkdownBlockStack>
   );
 });
@@ -115,6 +127,7 @@ const MarkdownPart = memo(function MarkdownPart({
   contextMenuItems,
   agentCommands: _agentCommands,
   external = false,
+  searchHighlight = null,
   commandHints = null,
   ...imageContext
 }: MarkdownRendererProps & { commandHints?: CommandHints | null }) {
@@ -194,6 +207,38 @@ const MarkdownPart = memo(function MarkdownPart({
         : splitMermaidFences(markdown, actionableLanguages),
     [actionableLanguages, markdown],
   );
+  const nativeHighlightTarget = useMemo(() => {
+    if (isWeb || streaming || !searchHighlight) return null;
+    const markdownSegments = segments.filter((segment) => segment.kind === "markdown");
+    const target = resolveNativeSegmentHighlight(
+      markdownSegments.map((segment) => segment.source),
+      searchHighlight,
+    );
+    if (!target) return null;
+    const targetSegment = markdownSegments[target.segmentIndex];
+    if (!targetSegment) return null;
+    return {
+      segmentId: targetSegment.id,
+      config: {
+        blockText: target.blockText,
+        occurrenceIndex: target.occurrenceIndex,
+        expectedMatchCount: target.expectedMatchCount,
+        ranges: target.ranges,
+      } satisfies Omit<HighlightRangesConfig, "backgroundColor" | "color">,
+    };
+  }, [searchHighlight, segments, streaming]);
+  const baseStyleMapper = pickMarkdownStyle(compact, muted);
+  const highlightedStyleMapper = useMemo(() => {
+    if (!nativeHighlightTarget) return null;
+    return (theme: Theme, rt: { breakpoint?: string }) => ({
+      ...baseStyleMapper(theme, rt),
+      highlightRanges: {
+        ...nativeHighlightTarget.config,
+        backgroundColor: theme.colors.statusWarning,
+        color: theme.colors.surface0,
+      },
+    });
+  }, [baseStyleMapper, nativeHighlightTarget]);
   return (
     <MermaidStreamingContext.Provider value={streaming}>
       <LinkMenu describeLink={describeLink}>
@@ -212,11 +257,14 @@ const MarkdownPart = memo(function MarkdownPart({
                 />
               );
             }
+            const isHighlightedSegment =
+              highlightedStyleMapper !== null && nativeHighlightTarget?.segmentId === segment.id;
             return (
               <MarkdownText
                 key={`${segment.kind}:${segment.id}`}
                 markdown={segment.source}
-                uniProps={pickMarkdownStyle(compact, muted)}
+                uniProps={isHighlightedSegment ? highlightedStyleMapper : baseStyleMapper}
+                highlightRanges={isHighlightedSegment ? undefined : null}
                 flavor="github"
                 selectable={selectable}
                 contextMenuItems={selectable ? contextMenuItems : undefined}

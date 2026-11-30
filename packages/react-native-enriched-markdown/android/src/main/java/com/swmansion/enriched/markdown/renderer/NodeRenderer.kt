@@ -52,6 +52,18 @@ class RendererFactory(
 
   private val deferredSpans = mutableListOf<DeferredSpan>()
   private val afterRenderActions = mutableListOf<(Spanned) -> Unit>()
+  private val recordedTextBlocks = mutableListOf<IntRange>()
+
+  fun registerTextBlockRange(
+    start: Int,
+    end: Int,
+  ) {
+    if (end > start) {
+      recordedTextBlocks.add(start until end)
+    }
+  }
+
+  fun getRecordedTextBlockRanges(): List<IntRange> = recordedTextBlocks.toList()
 
   fun registerDeferredSpan(
     span: MetricAffectingSpan,
@@ -79,6 +91,13 @@ class RendererFactory(
       if (deferred.start >= position) deferred.start += length
       deferred.end += length
     }
+    for (index in recordedTextBlocks.indices.reversed()) {
+      val range = recordedTextBlocks[index]
+      if (range.last + 1 <= position) break
+      val newStart = if (range.first >= position) range.first + length else range.first
+      val newEnd = (range.last + 1) + length
+      recordedTextBlocks[index] = newStart until newEnd
+    }
   }
 
   fun flushDeferredSpans(builder: SpannableStringBuilder) {
@@ -94,6 +113,7 @@ class RendererFactory(
     blockStyleContext.resetForNewRender()
     deferredSpans.clear()
     afterRenderActions.clear()
+    recordedTextBlocks.clear()
   }
 
   fun createImageSpan(

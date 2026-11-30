@@ -54,6 +54,13 @@ typedef NS_ENUM(NSInteger, ENRMTableIOSItemKind) {
 
 - (void)fadeInRowsFrom:(NSUInteger)startRow duration:(NSTimeInterval)duration;
 
+- (void)applySearchHighlightAtRow:(NSInteger)row
+                              col:(NSInteger)col
+                           ranges:(nullable NSArray<NSValue *> *)ranges
+                  backgroundColor:(nullable UIColor *)backgroundColor
+                  foregroundColor:(nullable UIColor *)foregroundColor;
+- (void)clearSearchHighlight;
+
 @end
 
 NS_ASSUME_NONNULL_END

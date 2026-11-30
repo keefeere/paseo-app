@@ -32,6 +32,8 @@ import com.swmansion.enriched.markdown.styles.StyleConfig
 import com.swmansion.enriched.markdown.utils.common.BreakStrategyUtils
 import com.swmansion.enriched.markdown.utils.common.EllipsizeUtils
 import com.swmansion.enriched.markdown.utils.common.LinkRegexConfig
+import com.swmansion.enriched.markdown.utils.common.SearchHighlightConfig
+import com.swmansion.enriched.markdown.utils.common.applySearchHighlightToSingleTextView
 import com.swmansion.enriched.markdown.utils.common.emitCodeBlockPress
 import com.swmansion.enriched.markdown.utils.text.TailFadeInAnimator
 import com.swmansion.enriched.markdown.utils.text.interaction.CheckboxTouchHelper
@@ -124,6 +126,8 @@ class EnrichedMarkdownText
     var spoilerOverlay: SpoilerOverlay = SpoilerOverlay.PARTICLES
 
     private var pendingStyledText: CharSequence? = null
+    private var textBlockRanges: List<IntRange> = emptyList()
+    private var searchHighlight: SearchHighlightConfig? = null
 
     private var mdNumberOfLines: Int = 0
     private var mdEllipsizeMode: String = EllipsizeUtils.DEFAULT_MODE
@@ -255,6 +259,14 @@ class EnrichedMarkdownText
       }
     }
 
+    fun setSearchHighlight(config: SearchHighlightConfig?) {
+      if (searchHighlight == config) return
+      searchHighlight = config
+      if (isAttachedToWindow && pendingStyledText == null) {
+        applySearchHighlightToSingleTextView(this, textBlockRanges, searchHighlight, markdownStyle)
+      }
+    }
+
     fun commitProps() {
       updateMeasurementStoreFontScaling()
     }
@@ -310,9 +322,11 @@ class EnrichedMarkdownText
 
           renderer.configure(style, context, latexErrorReporter)
           val styledText = renderer.renderDocument(ast, onLinkPressCallback, onLinkLongPressCallback)
+          val blockRanges = renderer.getTextBlockRanges()
 
           mainHandler.post {
             if (renderId == currentRenderId) {
+              textBlockRanges = blockRanges
               if (isAttachedToWindow) {
                 applyRenderedText(styledText)
               } else {
@@ -356,6 +370,7 @@ class EnrichedMarkdownText
       }
 
       applySelectionColors(selectionColor, selectionHandleColor)
+      applySearchHighlightToSingleTextView(this, textBlockRanges, searchHighlight, markdownStyle)
     }
 
     // Trailing bottom margin included in the shadow-node measurement — must be

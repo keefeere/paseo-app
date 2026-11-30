@@ -20,12 +20,19 @@
   CGFloat _borderWidth;
   CGFloat _horizontalCellPadding;
   CGFloat _verticalCellPadding;
+  NSInteger _highlightRow;
+  NSInteger _highlightCol;
+  NSArray<NSValue *> *_highlightRanges;
+  UIColor *_highlightBackgroundColor;
+  UIColor *_highlightForegroundColor;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
 {
   self = [super initWithFrame:frame];
   if (self) {
+    _highlightRow = -1;
+    _highlightCol = -1;
     self.backgroundColor = [UIColor clearColor];
     self.contentMode = UIViewContentModeRedraw;
     self.opaque = NO;
@@ -75,6 +82,33 @@
                   completion:nil];
 }
 
+- (void)applySearchHighlightAtRow:(NSInteger)row
+                              col:(NSInteger)col
+                           ranges:(nullable NSArray<NSValue *> *)ranges
+                  backgroundColor:(nullable UIColor *)backgroundColor
+                  foregroundColor:(nullable UIColor *)foregroundColor
+{
+  _highlightRow = row;
+  _highlightCol = col;
+  _highlightRanges = [ranges copy];
+  _highlightBackgroundColor = backgroundColor;
+  _highlightForegroundColor = foregroundColor;
+  [self setNeedsDisplay];
+}
+
+- (void)clearSearchHighlight
+{
+  if (_highlightRow < 0 && _highlightRanges.count == 0) {
+    return;
+  }
+  _highlightRow = -1;
+  _highlightCol = -1;
+  _highlightRanges = nil;
+  _highlightBackgroundColor = nil;
+  _highlightForegroundColor = nil;
+  [self setNeedsDisplay];
+}
+
 #pragma mark - Drawing
 
 - (void)drawRect:(CGRect)dirtyRect
@@ -103,11 +137,28 @@
 
       NSAttributedString *text = rowData.cellTexts[c];
       if (text.length > 0) {
+        NSAttributedString *drawText = text;
+        if ((NSInteger)r == _highlightRow && (NSInteger)c == _highlightCol && _highlightRanges.count > 0 &&
+            _highlightBackgroundColor != nil) {
+          NSMutableAttributedString *mutableText = [text mutableCopy];
+          NSRange fullRange = NSMakeRange(0, mutableText.length);
+          for (NSValue *val in _highlightRanges) {
+            NSRange clamped = NSIntersectionRange(val.rangeValue, fullRange);
+            if (clamped.length == 0) {
+              continue;
+            }
+            [mutableText addAttribute:NSBackgroundColorAttributeName value:_highlightBackgroundColor range:clamped];
+            if (_highlightForegroundColor) {
+              [mutableText addAttribute:NSForegroundColorAttributeName value:_highlightForegroundColor range:clamped];
+            }
+          }
+          drawText = mutableText;
+        }
         CGRect textRect = CGRectMake(xOffset + _horizontalCellPadding, yOffset + _verticalCellPadding,
                                      columnWidth - _horizontalCellPadding * 2, rowHeight - _verticalCellPadding * 2);
-        [text drawWithRect:textRect
-                   options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
-                   context:nil];
+        [drawText drawWithRect:textRect
+                       options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
+                       context:nil];
       }
 
       xOffset += columnWidth;

@@ -47,6 +47,7 @@ static NSArray<NSString *> *ENRMScopedKeyPaths(void)
     _imageAltTexts = [NSMutableArray array];
     _imageURLs = [NSMutableArray array];
     _listItemRanges = [NSMutableArray array];
+    _textBlockRanges = [NSMutableArray array];
     _listItemPositions = [NSMutableArray array];
     _listItemDepths = [NSMutableArray array];
     _listItemOrdered = [NSMutableArray array];
@@ -166,6 +167,13 @@ static NSArray<NSString *> *ENRMScopedKeyPaths(void)
   [self.imageRanges addObject:[NSValue valueWithRange:range]];
   [self.imageAltTexts addObject:altText ?: @""];
   [self.imageURLs addObject:url ?: @""];
+}
+
+- (void)registerTextBlockRange:(NSRange)range
+{
+  if (range.length == 0)
+    return;
+  [self.textBlockRanges addObject:[NSValue valueWithRange:range]];
 }
 
 #pragma mark - Registration Helpers
@@ -303,6 +311,7 @@ static NSArray<NSString *> *ENRMScopedKeyPaths(void)
   [_imageAltTexts removeAllObjects];
   [_imageURLs removeAllObjects];
   [_listItemRanges removeAllObjects];
+  [_textBlockRanges removeAllObjects];
   [_listItemPositions removeAllObjects];
   [_listItemDepths removeAllObjects];
   [_listItemOrdered removeAllObjects];

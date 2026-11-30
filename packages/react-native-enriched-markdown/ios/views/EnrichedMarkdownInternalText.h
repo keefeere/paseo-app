@@ -24,6 +24,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic, readonly) ENRMPlatformTextView *textView;
 @property (nonatomic, readonly) ENRMSpoilerOverlayManager *spoilerManager;
+@property (nonatomic, copy, readonly) NSArray<NSValue *> *textBlockRanges;
 @property (nonatomic) ENRMSpoilerOverlay spoilerOverlay;
 
 @property (nonatomic, strong, nullable) AccessibilityInfo *accessibilityInfo;

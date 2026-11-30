@@ -25,6 +25,7 @@ import com.swmansion.enriched.markdown.styles.CodeBlockStyle
 import com.swmansion.enriched.markdown.styles.StyleConfig
 import com.swmansion.enriched.markdown.utils.common.CodeBlockHighlighter
 import com.swmansion.enriched.markdown.utils.common.CodeBlockNode
+import com.swmansion.enriched.markdown.utils.common.clearSearchHighlightsOnTextView
 import com.swmansion.enriched.markdown.utils.text.extensions.applyCodeBlockTextStyle
 import com.swmansion.enriched.markdown.utils.text.span.SPAN_FLAGS_EXCLUSIVE_EXCLUSIVE
 import com.swmansion.enriched.markdown.views.ClaimingHorizontalScrollView
@@ -98,6 +99,13 @@ class CodeBlockContainerView(
       setPadding(horizontalPad, inset, horizontalPad, inset)
       setOnLongClickListener { view -> showContextMenu(view) }
     }
+
+  internal val codeTextView: AppCompatTextView
+    get() = textView
+
+  fun clearSearchHighlight() {
+    clearSearchHighlightsOnTextView(textView)
+  }
 
   private val scrollView =
     ClaimingHorizontalScrollView(context).apply {

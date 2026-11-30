@@ -32,11 +32,14 @@ export interface MessageHit {
   seq: number;
   role: "user" | "assistant";
   timestamp: string;
-  /** The matched block trimmed around the first hit; `ranges` index into it. */
+  /** The matched block trimmed around the first hit; `ranges` index into the full block. */
   snippet: string;
   ranges: { start: number; length: number }[];
   /** Sum of the per-token tiers; lower matched closer. */
   score: number;
+  /** Index of the matched block in the message's searchable blocks. Optional: an old daemon
+   *  does not send it, and the client must fail closed rather than re-match. */
+  blockIndex?: number;
 }
 
 /**
@@ -49,14 +52,25 @@ export interface MessageHit {
 export function matchMessageText(
   query: string,
   blocks: readonly string[],
-): { score: number; block: string; ranges: { start: number; length: number }[] } | null {
-  let best: { score: number; block: string; ranges: { start: number; length: number }[] } | null =
-    null;
-  for (const block of blocks) {
+): {
+  score: number;
+  block: string;
+  blockIndex: number;
+  ranges: { start: number; length: number }[];
+} | null {
+  let best: {
+    score: number;
+    block: string;
+    blockIndex: number;
+    ranges: { start: number; length: number }[];
+  } | null = null;
+  for (let blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
+    const block = blocks[blockIndex];
+    if (!block) continue;
     const score = scoreLangTokens(query, [block]);
     if (!score) continue;
     if (!best || score.tier < best.score) {
-      best = { score: score.tier, block, ranges: langMatchRanges(query, block) };
+      best = { score: score.tier, block, blockIndex, ranges: langMatchRanges(query, block) };
     }
   }
   return best;
@@ -300,6 +314,7 @@ function searchExact(
         snippet: buildSnippet(block, ranges),
         ranges,
         score: 0,
+        blockIndex,
       });
       break;
     }
@@ -368,6 +383,7 @@ function searchIndex(
       snippet: buildSnippet(match.block, match.ranges),
       ranges: match.ranges,
       score: match.score,
+      blockIndex: match.blockIndex,
     });
     hits.sort((a, b) => a.score - b.score);
     if (hits.length > options.limit) hits.length = options.limit;

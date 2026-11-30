@@ -46,6 +46,7 @@ class CodeBlockRenderer(
     if (builder.length == contentStart) return
 
     val end = builder.length
+    factory.registerTextBlockRange(contentStart, end)
 
     CodeBlockHighlighter.highlight(
       builder,

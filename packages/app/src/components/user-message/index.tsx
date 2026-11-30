@@ -23,9 +23,18 @@ const previewStyle: ViewStyle = {
 };
 
 /** Caps a long message at the preview height, with a control to read the rest. */
-export function MessagePreview({ itemId, children }: { itemId: string; children: ReactNode }) {
+export function MessagePreview({
+  itemId,
+  forceExpanded = false,
+  children,
+}: {
+  itemId: string;
+  forceExpanded?: boolean;
+  children: ReactNode;
+}) {
   const { t } = useTranslation();
   const { expanded, toggle: toggleExpanded } = useUserMessageExpanded(itemId);
+  const isExpanded = expanded || forceExpanded;
   const bodyRef = useRef<View>(null);
   const [overflowing, setOverflowing] = useState(false);
   // A hidden panel lays out at zero height, which says nothing about the message.
@@ -46,18 +55,18 @@ export function MessagePreview({ itemId, children }: { itemId: string; children:
     () => hold(toggleExpanded, TRIGGER_BELOW_CONTENT),
     [hold, toggleExpanded],
   );
-  const accessibilityState = useMemo(() => ({ expanded }), [expanded]);
+  const accessibilityState = useMemo(() => ({ expanded: isExpanded }), [isExpanded]);
   return (
     <>
-      <View style={!expanded && previewStyle}>
+      <View style={!isExpanded && previewStyle}>
         <View ref={bodyRef} style={styles.body} onLayout={measure}>
           {children}
         </View>
-        {overflowing && !expanded ? (
+        {overflowing && !isExpanded ? (
           <EdgeFade edge="bottom" solidFraction={0} backdrop="surface3" style={styles.fade} />
         ) : null}
       </View>
-      {overflowing ? (
+      {overflowing && !forceExpanded ? (
         <Button
           variant="ghost"
           size="sm"

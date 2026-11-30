@@ -149,6 +149,27 @@ export interface StreamingConfig {
   codeBlockMode?: 'hidden' | 'progressive';
 }
 
+export interface HighlightRange {
+  start: number;
+  length: number;
+}
+
+export interface HighlightRangesConfig {
+  /**
+   * Authoritative plain text of the block that `ranges` index into.
+   * When provided, native locates the matching rendered block (using `occurrenceIndex`
+   * and optional `expectedMatchCount`) and maps `ranges` onto that block's rendered UTF-16
+   * offsets, failing closed if ambiguous. When omitted, `ranges` index directly into the
+   * rendered text.
+   */
+  blockText?: string;
+  occurrenceIndex?: number;
+  expectedMatchCount?: number;
+  ranges: readonly HighlightRange[];
+  backgroundColor?: ColorValue;
+  color?: ColorValue;
+}
+
 export interface EnrichedMarkdownTextProps extends Omit<ViewProps, 'style'> {
   /**
    * Markdown content to render.
@@ -525,4 +546,10 @@ export interface EnrichedMarkdownTextProps extends Omit<ViewProps, 'style'> {
    * @default 'tail'
    */
   ellipsizeMode?: 'head' | 'middle' | 'tail' | 'clip';
+  /**
+   * Transient programmatic highlight ranges applied visually without mutating source Markdown,
+   * copy output, text selection, or layout metrics.
+   * @platform ios, android
+   */
+  highlightRanges?: HighlightRangesConfig | null;
 }

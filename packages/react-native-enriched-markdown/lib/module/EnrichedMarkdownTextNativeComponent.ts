@@ -138,6 +138,7 @@ interface UnderlineStyleInternal {
 interface CodeStyleInternal {
   fontFamily: string;
   fontSize: CodegenTypes.Float;
+  fontScale: CodegenTypes.Float;
   color: ColorValue;
   backgroundColor: ColorValue;
   borderColor: ColorValue;
@@ -457,6 +458,20 @@ interface TextLinkNativeRegex {
   isDefault: boolean;
 }
 
+export interface HighlightRangeInternal {
+  start: CodegenTypes.Int32;
+  length: CodegenTypes.Int32;
+}
+
+export interface HighlightRangesConfigInternal {
+  blockText: string;
+  occurrenceIndex: CodegenTypes.Int32;
+  expectedMatchCount: CodegenTypes.Int32;
+  ranges: ReadonlyArray<Readonly<HighlightRangeInternal>>;
+  backgroundColor?: ColorValue;
+  color?: ColorValue;
+}
+
 export interface NativeProps extends ViewProps {
   /**
    * Markdown content to render.
@@ -688,6 +703,11 @@ export interface NativeProps extends ViewProps {
    * @default 'tail'
    */
   ellipsizeMode?: CodegenTypes.WithDefault<string, 'tail'>;
+  /**
+   * Transient programmatic highlight ranges (e.g. search match highlighting).
+   * Applied visually without mutating source Markdown, copy output, selection, or layout.
+   */
+  highlightRanges?: Readonly<HighlightRangesConfigInternal>;
 }
 
 export default codegenNativeComponent<NativeProps>('EnrichedMarkdownText', {

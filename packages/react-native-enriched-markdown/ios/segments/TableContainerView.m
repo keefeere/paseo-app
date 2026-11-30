@@ -344,6 +344,51 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
   return _rows.count;
 }
 
+- (NSArray<NSArray<NSString *> *> *)cellRenderedStrings
+{
+  NSMutableArray<NSArray<NSString *> *> *result = [NSMutableArray arrayWithCapacity:_rows.count];
+  for (NSArray<TableCellData *> *row in _rows) {
+    NSMutableArray<NSString *> *cells = [NSMutableArray arrayWithCapacity:row.count];
+    for (TableCellData *cell in row) {
+      [cells addObject:cell.attributedText.string ?: @""];
+    }
+    [result addObject:cells];
+  }
+  return result;
+}
+
+- (void)applySearchHighlightAtRow:(NSInteger)row
+                              col:(NSInteger)col
+                           ranges:(nullable NSArray<NSValue *> *)ranges
+                  backgroundColor:(nullable RCTUIColor *)backgroundColor
+                  foregroundColor:(nullable RCTUIColor *)foregroundColor
+{
+#if !TARGET_OS_OSX
+  if ([_gridContainer isKindOfClass:[ENRMTableIOSGridView class]]) {
+    [(ENRMTableIOSGridView *)_gridContainer applySearchHighlightAtRow:row
+                                                                  col:col
+                                                               ranges:ranges
+                                                      backgroundColor:backgroundColor
+                                                      foregroundColor:foregroundColor];
+  }
+#else
+  (void)row;
+  (void)col;
+  (void)ranges;
+  (void)backgroundColor;
+  (void)foregroundColor;
+#endif
+}
+
+- (void)clearSearchHighlight
+{
+#if !TARGET_OS_OSX
+  if ([_gridContainer isKindOfClass:[ENRMTableIOSGridView class]]) {
+    [(ENRMTableIOSGridView *)_gridContainer clearSearchHighlight];
+  }
+#endif
+}
+
 #if !TARGET_OS_OSX
 - (void)animateNewRowsFromPreviousCount:(NSUInteger)previousRowCount duration:(NSTimeInterval)duration
 {

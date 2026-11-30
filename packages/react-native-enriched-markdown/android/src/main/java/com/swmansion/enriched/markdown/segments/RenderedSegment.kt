@@ -31,6 +31,7 @@ sealed interface RenderedSegment {
     val needsJustify: Boolean,
     val lastElementMarginBottom: Float,
     override val signature: Long,
+    val textBlockRanges: List<IntRange> = emptyList(),
   ) : RenderedSegment
 
   data class Table(
@@ -128,6 +129,7 @@ object MarkdownSegmentRenderer {
       needsJustify = style.needsJustify,
       lastElementMarginBottom = renderer.getLastElementMarginBottom(),
       signature = signature,
+      textBlockRanges = renderer.getTextBlockRanges(),
     )
   }
 }

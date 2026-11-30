@@ -3551,6 +3551,120 @@ static inline folly::dynamic toDynamic(const EnrichedMarkdownAccessibilityLabels
   return value.toDynamic();
 }
 #endif
+
+struct EnrichedMarkdownHighlightRangesRangesStruct {
+  int start{0};
+  int length{0};
+
+
+#ifdef RN_SERIALIZABLE_STATE
+  bool operator==(const EnrichedMarkdownHighlightRangesRangesStruct&) const = default;
+
+  folly::dynamic toDynamic() const {
+    folly::dynamic result = folly::dynamic::object();
+    result["start"] = start;
+    result["length"] = length;
+    return result;
+  }
+#endif
+};
+
+static inline void fromRawValue(const PropsParserContext& context, const RawValue &value, EnrichedMarkdownHighlightRangesRangesStruct &result) {
+  auto map = (std::unordered_map<std::string, RawValue>)value;
+
+  auto tmp_start = map.find("start");
+  if (tmp_start != map.end()) {
+    fromRawValue(context, tmp_start->second, result.start);
+  }
+  auto tmp_length = map.find("length");
+  if (tmp_length != map.end()) {
+    fromRawValue(context, tmp_length->second, result.length);
+  }
+}
+
+static inline std::string toString(const EnrichedMarkdownHighlightRangesRangesStruct &value) {
+  return "[Object EnrichedMarkdownHighlightRangesRangesStruct]";
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+static inline folly::dynamic toDynamic(const EnrichedMarkdownHighlightRangesRangesStruct &value) {
+  return value.toDynamic();
+}
+#endif
+
+static inline void fromRawValue(const PropsParserContext& context, const RawValue &value, std::vector<EnrichedMarkdownHighlightRangesRangesStruct> &result) {
+  auto items = (std::vector<RawValue>)value;
+  for (const auto &item : items) {
+    EnrichedMarkdownHighlightRangesRangesStruct newItem;
+    fromRawValue(context, item, newItem);
+    result.emplace_back(newItem);
+  }
+}
+
+
+struct EnrichedMarkdownHighlightRangesStruct {
+  std::string blockText{};
+  int occurrenceIndex{0};
+  int expectedMatchCount{0};
+  std::vector<EnrichedMarkdownHighlightRangesRangesStruct> ranges{};
+  SharedColor backgroundColor{};
+  SharedColor color{};
+
+
+#ifdef RN_SERIALIZABLE_STATE
+  bool operator==(const EnrichedMarkdownHighlightRangesStruct&) const = default;
+
+  folly::dynamic toDynamic() const {
+    folly::dynamic result = folly::dynamic::object();
+    result["blockText"] = blockText;
+    result["occurrenceIndex"] = occurrenceIndex;
+    result["expectedMatchCount"] = expectedMatchCount;
+    result["ranges"] = ::facebook::react::toDynamic(ranges);
+    result["backgroundColor"] = ::facebook::react::toDynamic(backgroundColor);
+    result["color"] = ::facebook::react::toDynamic(color);
+    return result;
+  }
+#endif
+};
+
+static inline void fromRawValue(const PropsParserContext& context, const RawValue &value, EnrichedMarkdownHighlightRangesStruct &result) {
+  auto map = (std::unordered_map<std::string, RawValue>)value;
+
+  auto tmp_blockText = map.find("blockText");
+  if (tmp_blockText != map.end()) {
+    fromRawValue(context, tmp_blockText->second, result.blockText);
+  }
+  auto tmp_occurrenceIndex = map.find("occurrenceIndex");
+  if (tmp_occurrenceIndex != map.end()) {
+    fromRawValue(context, tmp_occurrenceIndex->second, result.occurrenceIndex);
+  }
+  auto tmp_expectedMatchCount = map.find("expectedMatchCount");
+  if (tmp_expectedMatchCount != map.end()) {
+    fromRawValue(context, tmp_expectedMatchCount->second, result.expectedMatchCount);
+  }
+  auto tmp_ranges = map.find("ranges");
+  if (tmp_ranges != map.end()) {
+    fromRawValue(context, tmp_ranges->second, result.ranges);
+  }
+  auto tmp_backgroundColor = map.find("backgroundColor");
+  if (tmp_backgroundColor != map.end()) {
+    fromRawValue(context, tmp_backgroundColor->second, result.backgroundColor);
+  }
+  auto tmp_color = map.find("color");
+  if (tmp_color != map.end()) {
+    fromRawValue(context, tmp_color->second, result.color);
+  }
+}
+
+static inline std::string toString(const EnrichedMarkdownHighlightRangesStruct &value) {
+  return "[Object EnrichedMarkdownHighlightRangesStruct]";
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+static inline folly::dynamic toDynamic(const EnrichedMarkdownHighlightRangesStruct &value) {
+  return value.toDynamic();
+}
+#endif
 class EnrichedMarkdownProps final : public ViewProps {
  public:
   EnrichedMarkdownProps() = default;
@@ -3588,6 +3702,7 @@ class EnrichedMarkdownProps final : public ViewProps {
   std::string writingDirection{std::string{"first-strong"}};
   int numberOfLines{0};
   std::string ellipsizeMode{std::string{"tail"}};
+  EnrichedMarkdownHighlightRangesStruct highlightRanges{};
 
   #ifdef RN_SERIALIZABLE_STATE
   ComponentName getDiffPropsImplementationTarget() const override;
@@ -8103,6 +8218,120 @@ static inline folly::dynamic toDynamic(const EnrichedMarkdownTextAccessibilityLa
   return value.toDynamic();
 }
 #endif
+
+struct EnrichedMarkdownTextHighlightRangesRangesStruct {
+  int start{0};
+  int length{0};
+
+
+#ifdef RN_SERIALIZABLE_STATE
+  bool operator==(const EnrichedMarkdownTextHighlightRangesRangesStruct&) const = default;
+
+  folly::dynamic toDynamic() const {
+    folly::dynamic result = folly::dynamic::object();
+    result["start"] = start;
+    result["length"] = length;
+    return result;
+  }
+#endif
+};
+
+static inline void fromRawValue(const PropsParserContext& context, const RawValue &value, EnrichedMarkdownTextHighlightRangesRangesStruct &result) {
+  auto map = (std::unordered_map<std::string, RawValue>)value;
+
+  auto tmp_start = map.find("start");
+  if (tmp_start != map.end()) {
+    fromRawValue(context, tmp_start->second, result.start);
+  }
+  auto tmp_length = map.find("length");
+  if (tmp_length != map.end()) {
+    fromRawValue(context, tmp_length->second, result.length);
+  }
+}
+
+static inline std::string toString(const EnrichedMarkdownTextHighlightRangesRangesStruct &value) {
+  return "[Object EnrichedMarkdownTextHighlightRangesRangesStruct]";
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+static inline folly::dynamic toDynamic(const EnrichedMarkdownTextHighlightRangesRangesStruct &value) {
+  return value.toDynamic();
+}
+#endif
+
+static inline void fromRawValue(const PropsParserContext& context, const RawValue &value, std::vector<EnrichedMarkdownTextHighlightRangesRangesStruct> &result) {
+  auto items = (std::vector<RawValue>)value;
+  for (const auto &item : items) {
+    EnrichedMarkdownTextHighlightRangesRangesStruct newItem;
+    fromRawValue(context, item, newItem);
+    result.emplace_back(newItem);
+  }
+}
+
+
+struct EnrichedMarkdownTextHighlightRangesStruct {
+  std::string blockText{};
+  int occurrenceIndex{0};
+  int expectedMatchCount{0};
+  std::vector<EnrichedMarkdownTextHighlightRangesRangesStruct> ranges{};
+  SharedColor backgroundColor{};
+  SharedColor color{};
+
+
+#ifdef RN_SERIALIZABLE_STATE
+  bool operator==(const EnrichedMarkdownTextHighlightRangesStruct&) const = default;
+
+  folly::dynamic toDynamic() const {
+    folly::dynamic result = folly::dynamic::object();
+    result["blockText"] = blockText;
+    result["occurrenceIndex"] = occurrenceIndex;
+    result["expectedMatchCount"] = expectedMatchCount;
+    result["ranges"] = ::facebook::react::toDynamic(ranges);
+    result["backgroundColor"] = ::facebook::react::toDynamic(backgroundColor);
+    result["color"] = ::facebook::react::toDynamic(color);
+    return result;
+  }
+#endif
+};
+
+static inline void fromRawValue(const PropsParserContext& context, const RawValue &value, EnrichedMarkdownTextHighlightRangesStruct &result) {
+  auto map = (std::unordered_map<std::string, RawValue>)value;
+
+  auto tmp_blockText = map.find("blockText");
+  if (tmp_blockText != map.end()) {
+    fromRawValue(context, tmp_blockText->second, result.blockText);
+  }
+  auto tmp_occurrenceIndex = map.find("occurrenceIndex");
+  if (tmp_occurrenceIndex != map.end()) {
+    fromRawValue(context, tmp_occurrenceIndex->second, result.occurrenceIndex);
+  }
+  auto tmp_expectedMatchCount = map.find("expectedMatchCount");
+  if (tmp_expectedMatchCount != map.end()) {
+    fromRawValue(context, tmp_expectedMatchCount->second, result.expectedMatchCount);
+  }
+  auto tmp_ranges = map.find("ranges");
+  if (tmp_ranges != map.end()) {
+    fromRawValue(context, tmp_ranges->second, result.ranges);
+  }
+  auto tmp_backgroundColor = map.find("backgroundColor");
+  if (tmp_backgroundColor != map.end()) {
+    fromRawValue(context, tmp_backgroundColor->second, result.backgroundColor);
+  }
+  auto tmp_color = map.find("color");
+  if (tmp_color != map.end()) {
+    fromRawValue(context, tmp_color->second, result.color);
+  }
+}
+
+static inline std::string toString(const EnrichedMarkdownTextHighlightRangesStruct &value) {
+  return "[Object EnrichedMarkdownTextHighlightRangesStruct]";
+}
+
+#ifdef RN_SERIALIZABLE_STATE
+static inline folly::dynamic toDynamic(const EnrichedMarkdownTextHighlightRangesStruct &value) {
+  return value.toDynamic();
+}
+#endif
 class EnrichedMarkdownTextProps final : public ViewProps {
  public:
   EnrichedMarkdownTextProps() = default;
@@ -8140,6 +8369,7 @@ class EnrichedMarkdownTextProps final : public ViewProps {
   std::string writingDirection{std::string{"first-strong"}};
   int numberOfLines{0};
   std::string ellipsizeMode{std::string{"tail"}};
+  EnrichedMarkdownTextHighlightRangesStruct highlightRanges{};
 
   #ifdef RN_SERIALIZABLE_STATE
   ComponentName getDiffPropsImplementationTarget() const override;

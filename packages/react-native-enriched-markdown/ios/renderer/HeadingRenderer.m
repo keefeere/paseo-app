@@ -74,6 +74,7 @@ static NSString *const kHeadingTypes[] = {nil,          @"heading-1", @"heading-
     NSUInteger inserted = applyParagraphSpacingBefore(output, range, style.marginTop);
     start += inserted;
   }
+  [context registerTextBlockRange:NSMakeRange(start, range.length)];
   applyParagraphSpacingAfter(output, start, style.marginBottom);
 }
 

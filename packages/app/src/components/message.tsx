@@ -1,4 +1,9 @@
 import { useDisclosureHold } from "@/agent-stream/disclosure";
+import { useMessageSearchHighlight } from "@/agent-stream/search-highlight";
+import {
+  alignBlockRanges,
+  splitTextByHighlightRanges,
+} from "@/agent-stream/search-highlight/provenance";
 import { MessagePreview, MessageSender } from "@/components/user-message";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { getAgentAttachmentPillContent } from "@/attachments/attachment-pill-content";
@@ -353,6 +358,10 @@ const userMessageStylesheet = StyleSheet.create((theme) => ({
         }
       : {}),
   },
+  searchHighlight: {
+    backgroundColor: theme.colors.statusWarning,
+    color: theme.colors.surface0,
+  },
   imagePreviewContainer: {
     flexDirection: "row",
     gap: theme.spacing[2],
@@ -510,6 +519,7 @@ export const UserMessage = memo(function UserMessage({
 }: UserMessageProps) {
   const isCompact = useIsCompactFormFactor();
   const { t } = useTranslation();
+  const searchHighlight = useMessageSearchHighlight(itemId);
   const [isHovered, setIsHovered] = useState(false);
   const [lightboxMetadata, setLightboxMetadata] = useState<AttachmentMetadata | null>(null);
   const handleLightboxClose = useCallback(() => setLightboxMetadata(null), []);
@@ -519,6 +529,16 @@ export const UserMessage = memo(function UserMessage({
   );
   const resolvedDisableOuterSpacing = useDisableOuterSpacing(disableOuterSpacing);
   const hasText = message.trim().length > 0;
+  const nativeHighlightSlices = useMemo(() => {
+    if (isWeb || !searchHighlight || !hasText) return null;
+    const mapped = alignBlockRanges(
+      searchHighlight.resolved.blockText,
+      message,
+      searchHighlight.resolved.ranges,
+    );
+    if (!mapped || mapped.length === 0) return null;
+    return splitTextByHighlightRanges(message, mapped);
+  }, [hasText, message, searchHighlight]);
   const hasImages = images.length > 0;
   const hasAttachments = attachments.length > 0;
   const showTrailingRow = !isPending && hasText && (isCompact || isNative || isHovered);
@@ -588,7 +608,7 @@ export const UserMessage = memo(function UserMessage({
       >
         {sender ? <MessageSender sender={sender} serverId={serverId} /> : null}
         <View style={userMessageStylesheet.bubble}>
-          <MessagePreview itemId={itemId}>
+          <MessagePreview itemId={itemId} forceExpanded={searchHighlight !== null}>
             {hasImages ? (
               <View style={imagePreviewContainerStyle}>
                 {images.map((image) => (
@@ -623,7 +643,17 @@ export const UserMessage = memo(function UserMessage({
             ) : null}
             {hasText ? (
               <Text selectable style={userMessageStylesheet.text} dataSet={MESSAGE_TEXT_DATASET}>
-                {message}
+                {nativeHighlightSlices
+                  ? nativeHighlightSlices.map((slice) =>
+                      slice.highlighted ? (
+                        <Text key={slice.key} style={userMessageStylesheet.searchHighlight}>
+                          {slice.text}
+                        </Text>
+                      ) : (
+                        slice.text
+                      ),
+                    )
+                  : message}
               </Text>
             ) : null}
           </MessagePreview>
@@ -1315,13 +1345,17 @@ export const AssistantMessage = memo(function AssistantMessage({
   phase,
 }: AssistantMessageProps) {
   const { t } = useTranslation();
+  const searchHighlight = useMessageSearchHighlight(messageId);
+  const effectiveRenderFullContent = renderFullContent || searchHighlight !== null;
   const renderedMessage = useMemo(
     () =>
-      renderFullContent ? { text: message, capped: false } : capAssistantMessageForRender(message),
-    [message, renderFullContent],
+      effectiveRenderFullContent
+        ? { text: message, capped: false }
+        : capAssistantMessageForRender(message),
+    [effectiveRenderFullContent, message],
   );
   const revealedText = useRevealedText(renderedMessage.text, phase);
-  const revealedMessage = renderFullContent ? renderedMessage.text : revealedText;
+  const revealedMessage = effectiveRenderFullContent ? renderedMessage.text : revealedText;
   const actionsPhase: MarkdownPhase =
     (codeActionsPhase ?? phase) === "complete" && revealedMessage === renderedMessage.text
       ? "complete"
@@ -1401,6 +1435,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           contextMenuItems={contextMenuItems}
           agentCommands
           streaming={phase !== "complete" || revealedMessage.length < renderedMessage.text.length}
+          searchHighlight={isWeb ? null : (searchHighlight?.resolved ?? null)}
           client={client}
           workspaceRoot={workspaceRoot}
           serverId={serverId}
