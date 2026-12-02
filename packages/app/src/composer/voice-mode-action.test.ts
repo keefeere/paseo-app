@@ -14,6 +14,7 @@ describe("offersVoiceMode", () => {
         isAgentRunning: false,
         showVoice: true,
         hasVoiceModeStartHandler: true,
+        voiceModeAvailable: true,
       }),
     ).toBe(true);
   });
@@ -26,6 +27,7 @@ describe("offersVoiceMode", () => {
         isAgentRunning: false,
         showVoice: true,
         hasVoiceModeStartHandler: false,
+        voiceModeAvailable: true,
       }),
     ).toBe(false);
   });
@@ -38,6 +40,20 @@ describe("offersVoiceMode", () => {
         isAgentRunning: true,
         showVoice: true,
         hasVoiceModeStartHandler: false,
+        voiceModeAvailable: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("hides the button when voice mode is not available on the host", () => {
+    expect(
+      offersVoiceMode({
+        isVoiceModeForAgent: false,
+        hasAgent: true,
+        isAgentRunning: false,
+        showVoice: true,
+        hasVoiceModeStartHandler: false,
+        voiceModeAvailable: false,
       }),
     ).toBe(false);
   });
@@ -50,6 +66,7 @@ describe("offersVoiceMode", () => {
         isAgentRunning: false,
         showVoice: true,
         hasVoiceModeStartHandler: false,
+        voiceModeAvailable: true,
       }),
     ).toBe(false);
   });

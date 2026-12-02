@@ -18,6 +18,7 @@ import {
   sweepModelTriggerLabels,
 } from "../support/helpers/composer-control-density";
 import { clickNewChat, gotoWorkspace } from "../support/helpers/launcher";
+import { connectNewWorkspaceDaemonClient } from "../support/helpers/new-workspace";
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 import { seedWorkspace, type SeededWorkspace } from "../support/helpers/seed-client";
 
@@ -292,6 +293,29 @@ test.describe("Composer toolbar rails on touch", () => {
 test.describe("Composer trailing disc on a new chat", () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 1024, height: 1366 } });
 
+  async function setVoiceModeEnabled(enabled: boolean) {
+    const client = await connectNewWorkspaceDaemonClient({ ownProjects: false });
+    try {
+      const { config } = await client.getDaemonConfig();
+      const previous = (config.features?.voiceMode?.enabled as boolean | undefined) ?? false;
+      await client.patchDaemonConfig({ features: { voiceMode: { enabled } } });
+      return async () => {
+        const restoreClient = await connectNewWorkspaceDaemonClient({ ownProjects: false });
+        try {
+          await restoreClient.patchDaemonConfig({
+            features: { voiceMode: { enabled: previous } },
+          });
+        } catch {
+          // best-effort restore; the default daemon config pins voiceMode off
+        } finally {
+          await restoreClient.close().catch(() => undefined);
+        }
+      };
+    } finally {
+      await client.close().catch(() => undefined);
+    }
+  }
+
   test("an empty draft holds a disabled send disc until there is something to send", async ({
     page,
   }) => {
@@ -308,6 +332,63 @@ test.describe("Composer trailing disc on a new chat", () => {
       await expect(send).toBeEnabled();
     } finally {
       await workspace.cleanup();
+    }
+  });
+
+  test("an empty draft with voice mode disabled holds the disabled send disc", async ({ page }) => {
+    const restoreVoiceMode = await setVoiceModeEnabled(false);
+    const workspace = await seedWorkspace({ repoPrefix: "composer-voice-disabled-" });
+    try {
+      await gotoWorkspace(page, workspace.workspaceId);
+      await clickNewChat(page);
+      const send = page
+        .getByTestId("message-input-root")
+        .filter({ visible: true })
+        .getByRole("button", { name: "Send message", exact: true });
+      // The voice mode button is hidden while the daemon reports voice mode
+      // as unavailable, so the trailing disc stays a disabled Send.
+      await expect(
+        page.getByRole("button", { name: "Enable Voice mode", exact: true }),
+      ).toHaveCount(0);
+      await expect(send).toBeDisabled({ timeout: 30_000 });
+      await fillComposerDraft(page, "Refactor the composer toolbar");
+      await expect(send).toBeEnabled();
+    } finally {
+      await workspace.cleanup();
+      await restoreVoiceMode();
+    }
+  });
+
+  test("an empty draft with voice mode enabled shows the voice mode button", async ({ page }) => {
+    const restoreVoiceMode = await setVoiceModeEnabled(true);
+    const workspace = await seedWorkspace({ repoPrefix: "composer-voice-enabled-" });
+    try {
+      await gotoWorkspace(page, workspace.workspaceId);
+      await clickNewChat(page);
+      // The real voice mode button takes the trailing disc on an empty draft
+      // while voice mode is enabled on the daemon.
+      await expect(
+        page.getByRole("button", { name: "Enable Voice mode", exact: true }),
+      ).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(
+        page
+          .getByTestId("message-input-root")
+          .filter({ visible: true })
+          .getByRole("button", { name: "Send message", exact: true }),
+      ).toHaveCount(0);
+      // Once there is something to send, the Send disc comes back.
+      await fillComposerDraft(page, "Refactor the composer toolbar");
+      await expect(
+        page
+          .getByTestId("message-input-root")
+          .filter({ visible: true })
+          .getByRole("button", { name: "Send message", exact: true }),
+      ).toBeEnabled();
+    } finally {
+      await workspace.cleanup();
+      await restoreVoiceMode();
     }
   });
 });

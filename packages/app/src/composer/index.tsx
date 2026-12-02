@@ -46,6 +46,7 @@ import {
 } from "@/components/ui/control-geometry";
 import { usePanelStore, type MobilePanelView } from "@/stores/panel-store";
 import { usePointerCapabilities } from "@/hooks/pointer-capabilities";
+import { resolveVoiceUnavailableMessage } from "@/utils/server-info-capabilities";
 import { useShallow } from "zustand/shallow";
 import {
   ArrowUp,
@@ -1170,11 +1171,13 @@ export function offersVoiceMode(input: {
   isAgentRunning: boolean;
   showVoice: boolean;
   hasVoiceModeStartHandler: boolean;
+  voiceModeAvailable: boolean;
 }): boolean {
   // A draft flow owns the create-then-start path, so it does not need an existing agent.
   const needsAgent = !input.hasVoiceModeStartHandler;
   return (
     input.showVoice &&
+    input.voiceModeAvailable &&
     !input.isVoiceModeForAgent &&
     (!needsAgent || input.hasAgent) &&
     !input.isAgentRunning
@@ -1389,6 +1392,11 @@ function ComposerContentImpl({
   const supportsForgeSearch = useSessionStore(
     (state) => state.sessions[serverId]?.serverInfo?.features?.forgeSearch === true,
   );
+  const voiceModeUnavailableMessage = useSessionStore((state) => {
+    const serverInfo = state.sessions[serverId]?.serverInfo;
+    return resolveVoiceUnavailableMessage({ serverInfo, mode: "voice" });
+  });
+  const voiceModeAvailable = voiceModeUnavailableMessage === null;
   const forgeAutoAttachRef = useRef<ReturnType<typeof useComposerForgeAutoAttach>>(null);
   const [isForgeResolving, setIsForgeResolving] = useState(false);
   const forgeConfiguration = useMemo(
@@ -2228,6 +2236,7 @@ function ComposerContentImpl({
         isAgentRunning,
         showVoice: mode.showVoice,
         hasVoiceModeStartHandler: Boolean(onVoiceModeStart),
+        voiceModeAvailable,
       }) ? (
         <View style={styles.rightControls}>
           <ComposerVoiceModeButton
@@ -2253,6 +2262,7 @@ function ComposerContentImpl({
       mode.showVoice,
       realtimeVoiceButtonStyle,
       t,
+      voiceModeAvailable,
       voiceToggleKeys,
     ],
   );
