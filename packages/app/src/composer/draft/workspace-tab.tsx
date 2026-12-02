@@ -47,6 +47,8 @@ import {
 import { openWorkspaceChanges } from "@/workspace-tabs/open-supporting-view";
 import { useSettings } from "@/hooks/use-settings";
 import { draftCreationKey } from "@/composer/draft/creation-key";
+import { useVoiceOptional } from "@/contexts/voice-context";
+import { useToast } from "@/contexts/toast-context";
 
 interface AutoSubmitConfig {
   provider: string;
@@ -424,17 +426,42 @@ export function WorkspaceDraftComposer({
     [isCompactFormFactor, openInSidePane, serverId, workspaceId],
   );
 
+  const voice = useVoiceOptional();
+  const toast = useToast();
+  const toastErrorRef = useRef(toast.error);
+  toastErrorRef.current = toast.error;
+  const voiceModeStartRef = useRef(false);
+
+  const startVoiceForCreatedAgent = useCallback(
+    (createdAgentId: string) => {
+      if (!voice || !isConnected) return;
+      if (voice.isVoiceSwitching) return;
+      if (voice.isVoiceModeForAgent(serverId, createdAgentId)) return;
+      void voice.startVoice(serverId, createdAgentId).catch((error) => {
+        console.error("[WorkspaceDraftComposer] Failed to start voice mode", error);
+        const message = error instanceof Error ? error.message : String(error);
+        if (message && message.trim().length > 0) {
+          toastErrorRef.current(message);
+        }
+      });
+    },
+    [voice, isConnected, serverId],
+  );
+
   const { formErrorMessage, isSubmitting, handleCreateFromInput, continueCreateFromAttempt } =
     useDraftAgentCreateFlow<Agent, AgentSnapshotPayload>({
       draftId,
       getPendingServerId: () => serverId,
       initialAttempt: initialCreateAttempt,
       allowEmptyText: allowsEmptyAutoSubmit,
+      voiceModeStart: () => voiceModeStartRef.current,
       validateBeforeSubmit: ({ text, attachments }) => {
-        const allowsEmptyDraftText = shouldAllowEmptyDraftText({
-          allowsEmptyAutoSubmit,
-          attachments,
-        });
+        const allowsEmptyDraftText =
+          voiceModeStartRef.current ||
+          shouldAllowEmptyDraftText({
+            allowsEmptyAutoSubmit,
+            attachments,
+          });
         return validateDraftSubmission({
           text,
           allowsEmptyAutoSubmit: allowsEmptyDraftText,
@@ -487,8 +514,27 @@ export function WorkspaceDraftComposer({
         clearWorkspaceAttachments({ scopeKey: draftAttachmentScopeKey });
         useWorkspaceDraftSubmissionStore.getState().clearDraftSetup({ draftId });
         onCreated(result);
+        if (voiceModeStartRef.current) {
+          voiceModeStartRef.current = false;
+          startVoiceForCreatedAgent(result.id);
+        }
       },
     });
+  const handleVoiceModeStart = useCallback(async () => {
+    if (!voice || !isConnected) return;
+    if (voice.isVoiceSwitching) return;
+    voiceModeStartRef.current = true;
+    try {
+      await handleCreateFromInput({
+        text: "",
+        attachments: [],
+        cwd: draftWorkingDirectory ?? "",
+      });
+    } catch {
+      voiceModeStartRef.current = false;
+      throw new Error("Failed to create agent for voice mode");
+    }
+  }, [handleCreateFromInput, voice, isConnected, draftWorkingDirectory]);
   const isReadyForPendingAutoSubmit = Boolean(
     pendingAutoSubmit &&
     draftInput.isHydrated &&
@@ -577,6 +623,7 @@ export function WorkspaceDraftComposer({
         workspaceId={workspaceId}
         isPaneFocused={isPaneFocused}
         onSubmitMessage={handleCreateFromInput}
+        onVoiceModeStart={handleVoiceModeStart}
         isSubmitLoading={isSubmitting}
         blurOnSubmit={true}
         textSource={draftInput.textSource}
