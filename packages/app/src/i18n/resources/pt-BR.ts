@@ -237,6 +237,10 @@ export const ptBR: TranslationResources = {
       noClipboardImage: "Não há imagem na área de transferência atual. Tente colar pelo teclado.",
       pasteImageFailed: "Falha ao colar a imagem",
       fileTooLarge: "{{fileName}} é grande demais (máximo {{size}})",
+      voiceModeUnavailable: "O modo de voz não está disponível neste host",
+      hostDisconnected: "Conecte-se a este host para usar o modo de voz",
+      voiceModeSwitching: "O modo de voz já está iniciando",
+      voiceModeStartFailed: "Falha ao iniciar o modo de voz",
     },
     clientCommands: {
       archiveAgent: "Arquivar o agente atual",

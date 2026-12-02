@@ -238,6 +238,10 @@ export const es: TranslationResources = {
         "No hay ninguna imagen en el portapapeles actual. Prueba a pegar desde el teclado.",
       pasteImageFailed: "No se pudo pegar la imagen",
       fileTooLarge: "{{fileName}} is too large (max {{size}})",
+      voiceModeUnavailable: "El modo de voz no está disponible en este host",
+      hostDisconnected: "Conecta este host para usar el modo de voz",
+      voiceModeSwitching: "El modo de voz ya está iniciándose",
+      voiceModeStartFailed: "No se pudo iniciar el modo de voz",
     },
     clientCommands: {
       archiveAgent: "Archivar el agente actual",

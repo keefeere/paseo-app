@@ -236,6 +236,10 @@ export const ja: TranslationResources = {
         "現在のクリップボードに画像がありません。キーボードから貼り付けてみてください。",
       pasteImageFailed: "画像を貼り付けられませんでした",
       fileTooLarge: "{{fileName}}が大きすぎます（最大{{size}}）",
+      voiceModeUnavailable: "このホストではボイスモードは利用できません",
+      hostDisconnected: "ボイスモードを使うにはこのホストに接続してください",
+      voiceModeSwitching: "ボイスモードの開始を処理しています",
+      voiceModeStartFailed: "ボイスモードの開始に失敗しました",
     },
     clientCommands: {
       archiveAgent: "現在のエージェントをアーカイブ",

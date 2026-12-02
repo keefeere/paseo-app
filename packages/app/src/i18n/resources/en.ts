@@ -233,6 +233,10 @@ export const en = {
       noClipboardImage: "No image in the current clipboard. Try pasting from your keyboard.",
       pasteImageFailed: "Failed to paste image",
       fileTooLarge: "{{fileName}} is too large (max {{size}})",
+      voiceModeUnavailable: "Voice mode is not available on this host",
+      hostDisconnected: "Connect to this host to use voice mode",
+      voiceModeSwitching: "Voice mode is already starting",
+      voiceModeStartFailed: "Failed to start voice mode",
     },
     clientCommands: {
       archiveAgent: "Archive the current agent",

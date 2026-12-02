@@ -920,17 +920,19 @@ function hasSendableComposerContent(input: {
   return input.hasText || input.attachments.length > 0 || input.hasExternalContent;
 }
 
-function resolvePrimaryActionKind(input: {
+export function resolvePrimaryActionKind(input: {
   hasSendableContent: boolean;
   allowEmptySubmit: boolean;
   isAgentRunning: boolean;
   isSubmitLoading: boolean;
   offersVoiceMode: boolean;
 }): PrimaryActionKind {
-  if (input.hasSendableContent || input.allowEmptySubmit) return "send";
+  if (input.hasSendableContent) return "send";
   if (input.isAgentRunning) return "active";
   if (input.isSubmitLoading) return "send";
-  return input.offersVoiceMode ? "voiceMode" : "none";
+  if (input.offersVoiceMode) return "voiceMode";
+  if (input.allowEmptySubmit) return "send";
+  return "none";
 }
 
 function PrimaryAction({

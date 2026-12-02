@@ -73,6 +73,7 @@ import {
   selectAgentTurnPresentation,
   useSessionStore,
 } from "@/stores/session-store";
+import { buildAgentStateSelector } from "./agent-state-selector";
 import { useFilePicker } from "@/hooks/use-file-picker";
 import { useFileDrop } from "@/components/file-drop/use-file-drop";
 import type { DroppedItem } from "@/components/file-drop/types";
@@ -147,7 +148,6 @@ import { RenderProfile } from "@/utils/render-profiler";
 import { AfterPaintPublication } from "@/composer/after-paint-publication";
 import { isWeb, isNative } from "@/constants/platform";
 import type { ForgeSearchItem } from "@getpaseo/protocol/messages";
-import type { AgentMetric } from "@getpaseo/protocol/agent-types";
 import type {
   AttachmentMetadata,
   ComposerAttachment,
@@ -294,22 +294,6 @@ function buildRealtimeVoiceButtonStyle(pressed: boolean, voiceButtonDisabled: bo
   return [styles.realtimeVoiceButton, pressedStyle, disabledStyle].filter(
     (value): value is object => Boolean(value),
   );
-}
-
-const EMPTY_METRICS: AgentMetric[] = [];
-
-function buildAgentStateSelector(serverId: string, agentId: string) {
-  return (state: ReturnType<typeof useSessionStore.getState>) => {
-    const agent = state.sessions[serverId]?.agents?.get(agentId) ?? null;
-    return {
-      status: agent?.status ?? null,
-      contextWindowMaxTokens: agent?.lastUsage?.contextWindowMaxTokens ?? null,
-      contextWindowUsedTokens: agent?.lastUsage?.contextWindowUsedTokens ?? null,
-      totalCostUsd: agent?.lastUsage?.totalCostUsd ?? null,
-      sessionMetrics: agent?.sessionMetrics ?? EMPTY_METRICS,
-      model: agent?.model ?? null,
-    };
-  };
 }
 
 interface RenderLeftContentArgs {
@@ -962,6 +946,12 @@ interface ComposerProps {
   hasExternalContent?: boolean;
   /** When true, the composer can submit even with no text or attachments. */
   allowEmptySubmit?: boolean;
+  /**
+   * Called when the user presses the voice mode button. Provided for draft flows,
+   * where the agent does not exist yet: the caller creates it and starts voice mode.
+   * When omitted, the composer starts voice mode for the current agent directly.
+   */
+  onVoiceModeStart?: () => void | Promise<void>;
   /** Optional accessibility label for the primary submit button. */
   submitButtonAccessibilityLabel?: string;
   /** Optional testID for the primary submit button. */
@@ -1174,13 +1164,21 @@ interface ComposerVoiceModeButtonProps {
 }
 
 /** Whether voice mode can take the trailing disc; MessageInput decides when it does. */
-function offersVoiceMode(input: {
+export function offersVoiceMode(input: {
   isVoiceModeForAgent: boolean;
   hasAgent: boolean;
   isAgentRunning: boolean;
   showVoice: boolean;
+  hasVoiceModeStartHandler: boolean;
 }): boolean {
-  return input.showVoice && !input.isVoiceModeForAgent && input.hasAgent && !input.isAgentRunning;
+  // A draft flow owns the create-then-start path, so it does not need an existing agent.
+  const needsAgent = !input.hasVoiceModeStartHandler;
+  return (
+    input.showVoice &&
+    !input.isVoiceModeForAgent &&
+    (!needsAgent || input.hasAgent) &&
+    !input.isAgentRunning
+  );
 }
 
 function ComposerVoiceModeButton({
@@ -1293,6 +1291,7 @@ function ComposerContentImpl({
   serverId,
   workspaceId,
   onSubmitMessage,
+  onVoiceModeStart,
   onClientSlashCommand,
   hasExternalContent = false,
   allowEmptySubmit = false,
@@ -2088,6 +2087,16 @@ function ComposerContentImpl({
   const isVoiceModeForAgent = resolveIsVoiceModeForAgent(voice, serverId, agentId);
 
   const handleToggleRealtimeVoice = useCallback(() => {
+    if (onVoiceModeStart) {
+      void Promise.resolve(onVoiceModeStart()).catch((error) => {
+        console.error("[Composer] Failed to start voice mode", error);
+        const message = resolveErrorMessage(error);
+        if (message && message.trim().length > 0) {
+          toastErrorRef.current(message);
+        }
+      });
+      return;
+    }
     attemptStartRealtimeVoice({
       voice,
       isConnected,
@@ -2096,7 +2105,7 @@ function ComposerContentImpl({
       agentId,
       toastErrorRef,
     });
-  }, [agentId, hasAgent, isConnected, serverId, voice]);
+  }, [agentId, hasAgent, isConnected, onVoiceModeStart, serverId, voice]);
 
   const handleEditQueuedMessage = useCallback(
     (id: string) => {
@@ -2218,6 +2227,7 @@ function ComposerContentImpl({
         hasAgent,
         isAgentRunning,
         showVoice: mode.showVoice,
+        hasVoiceModeStartHandler: Boolean(onVoiceModeStart),
       }) ? (
         <View style={styles.rightControls}>
           <ComposerVoiceModeButton
@@ -2236,6 +2246,7 @@ function ComposerContentImpl({
       handleToggleRealtimeVoice,
       hasAgent,
       isAgentRunning,
+      onVoiceModeStart,
       isConnected,
       isVoiceModeForAgent,
       isVoiceSwitching,

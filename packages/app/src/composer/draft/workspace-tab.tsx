@@ -47,6 +47,10 @@ import {
 import { openWorkspaceChanges } from "@/workspace-tabs/open-supporting-view";
 import { useSettings } from "@/hooks/use-settings";
 import { draftCreationKey } from "@/composer/draft/creation-key";
+import { useVoiceOptional } from "@/contexts/voice-context";
+import { startVoiceForCreatedAgent as startVoiceForCreatedAgentImpl } from "./voice-start";
+import { handleDraftCreateSuccess } from "./on-create-success";
+import { useToast } from "@/contexts/toast-context";
 
 interface AutoSubmitConfig {
   provider: string;
@@ -424,17 +428,49 @@ export function WorkspaceDraftComposer({
     [isCompactFormFactor, openInSidePane, serverId, workspaceId],
   );
 
+  const voice = useVoiceOptional();
+  const toast = useToast();
+  const toastErrorRef = useRef(toast.error);
+  toastErrorRef.current = toast.error;
+
+  const startVoiceForCreatedAgent = useCallback(
+    (createdAgentId: string) => {
+      startVoiceForCreatedAgentImpl(
+        {
+          voice: voice ?? null,
+          isConnected,
+          serverId,
+          messages: {
+            unavailable: t("composer.errors.voiceModeUnavailable"),
+            alreadyStarting: t("composer.errors.voiceModeSwitching"),
+            startFailed: t("composer.errors.voiceModeStartFailed"),
+          },
+          onError: (message) => {
+            console.error("[WorkspaceDraftComposer] Failed to start voice mode", message);
+            if (message && message.trim().length > 0) {
+              toastErrorRef.current(message);
+            }
+          },
+        },
+        createdAgentId,
+      );
+    },
+    [voice, isConnected, serverId, t],
+  );
+
   const { formErrorMessage, isSubmitting, handleCreateFromInput, continueCreateFromAttempt } =
     useDraftAgentCreateFlow<Agent, AgentSnapshotPayload>({
       draftId,
       getPendingServerId: () => serverId,
       initialAttempt: initialCreateAttempt,
       allowEmptyText: allowsEmptyAutoSubmit,
-      validateBeforeSubmit: ({ text, attachments }) => {
-        const allowsEmptyDraftText = shouldAllowEmptyDraftText({
-          allowsEmptyAutoSubmit,
-          attachments,
-        });
+      validateBeforeSubmit: ({ text, attachments, voiceModeStart }) => {
+        const allowsEmptyDraftText =
+          voiceModeStart === true ||
+          shouldAllowEmptyDraftText({
+            allowsEmptyAutoSubmit,
+            attachments,
+          });
         return validateDraftSubmission({
           text,
           allowsEmptyAutoSubmit: allowsEmptyDraftText,
@@ -482,13 +518,40 @@ export function WorkspaceDraftComposer({
           selectModelMessage: t("workspaceSetup.errors.selectModel"),
         });
       },
-      onCreateSuccess: ({ result }) => {
-        clearDraftInput("sent");
-        clearWorkspaceAttachments({ scopeKey: draftAttachmentScopeKey });
-        useWorkspaceDraftSubmissionStore.getState().clearDraftSetup({ draftId });
-        onCreated(result);
+      onCreateSuccess: ({ result, attempt }) => {
+        handleDraftCreateSuccess(
+          {
+            clearDraftInput,
+            clearWorkspaceAttachments,
+            draftAttachmentScopeKey,
+            clearDraftSetup: ({ draftId: id }) =>
+              useWorkspaceDraftSubmissionStore.getState().clearDraftSetup({ draftId: id }),
+            draftId,
+            startVoiceForCreatedAgent,
+            onCreated,
+          },
+          result,
+          attempt,
+        );
       },
     });
+  const handleVoiceModeStart = useCallback(async () => {
+    if (!voice) {
+      throw new Error(t("composer.errors.voiceModeUnavailable"));
+    }
+    if (!isConnected) {
+      throw new Error(t("composer.errors.hostDisconnected"));
+    }
+    if (voice.isVoiceSwitching) {
+      throw new Error(t("composer.errors.voiceModeSwitching"));
+    }
+    await handleCreateFromInput({
+      text: "",
+      attachments: [],
+      cwd: draftWorkingDirectory ?? "",
+      voiceModeStart: true,
+    });
+  }, [handleCreateFromInput, voice, isConnected, draftWorkingDirectory, t]);
   const isReadyForPendingAutoSubmit = Boolean(
     pendingAutoSubmit &&
     draftInput.isHydrated &&
@@ -577,6 +640,7 @@ export function WorkspaceDraftComposer({
         workspaceId={workspaceId}
         isPaneFocused={isPaneFocused}
         onSubmitMessage={handleCreateFromInput}
+        onVoiceModeStart={handleVoiceModeStart}
         isSubmitLoading={isSubmitting}
         blurOnSubmit={true}
         textSource={draftInput.textSource}

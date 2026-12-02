@@ -233,6 +233,10 @@ export const zhCN: TranslationResources = {
       noClipboardImage: "当前剪贴板中没有图片。请尝试通过键盘粘贴。",
       pasteImageFailed: "无法粘贴图片",
       fileTooLarge: "{{fileName}} is too large (max {{size}})",
+      voiceModeUnavailable: "此主机不支持语音模式",
+      hostDisconnected: "连接到此主机以使用语音模式",
+      voiceModeSwitching: "语音模式正在启动",
+      voiceModeStartFailed: "无法启动语音模式",
     },
     clientCommands: {
       archiveAgent: "归档当前 Agent",
