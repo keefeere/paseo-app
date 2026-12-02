@@ -17,6 +17,8 @@ interface CreateAttempt {
   timestamp: Date;
   images?: AttachmentMetadata[];
   attachments?: AgentAttachment[];
+  /** Immutable intent captured at submit time: create without a prompt for voice mode. */
+  voiceModeStart?: boolean;
 }
 
 type DraftAgentMachineState<TDraftAgent> =
@@ -77,6 +79,7 @@ interface SubmitContext {
   text: string;
   attachments: ComposerAttachment[];
   cwd: string;
+  voiceModeStart?: boolean;
 }
 
 interface CreateRequestContext {
@@ -99,12 +102,6 @@ interface UseDraftAgentCreateFlowOptions<TDraftAgent, TCreateResult> {
   buildDraftAgent: (attempt: CreateAttempt) => TDraftAgent;
   onCreateSuccess: (ctx: { result: TCreateResult; attempt: CreateAttempt }) => Promise<void> | void;
   onCreateError?: (error: Error) => void;
-  /**
-   * When true (or a function returning true at call time), the flow creates the agent without
-   * a prompt (voice mode) and skips the user-message handoff. The caller is responsible for
-   * starting voice mode after creation.
-   */
-  voiceModeStart?: boolean | (() => boolean);
 }
 
 function recordPendingAttempt(input: {
@@ -141,7 +138,6 @@ export function useDraftAgentCreateFlow<TDraftAgent, TCreateResult>({
   buildDraftAgent,
   onCreateSuccess,
   onCreateError,
-  voiceModeStart = false,
 }: UseDraftAgentCreateFlowOptions<TDraftAgent, TCreateResult>) {
   const { t } = useTranslation();
   const [localMachine, dispatch] = useReducer(
@@ -188,13 +184,6 @@ export function useDraftAgentCreateFlow<TDraftAgent, TCreateResult>({
     [buildDraftAgent],
   );
 
-  const isVoiceModeStart = useCallback(() => {
-    if (typeof voiceModeStart === "function") {
-      return voiceModeStart();
-    }
-    return voiceModeStart === true;
-  }, [voiceModeStart]);
-
   const runCreateAttempt = useCallback(
     async ({ attempt, cwd }: { attempt: CreateAttempt; cwd: string }) => {
       const pendingServerId = getPendingServerId();
@@ -222,7 +211,7 @@ export function useDraftAgentCreateFlow<TDraftAgent, TCreateResult>({
 
         if (createResult.agentId) {
           updatePendingAgentId({ draftId, agentId: createResult.agentId });
-          if (!isVoiceModeStart()) {
+          if (!attempt.voiceModeStart) {
             handoffCreatedAgentMessageSubmission(
               pendingServerId,
               createResult.agentId,
@@ -262,13 +251,12 @@ export function useDraftAgentCreateFlow<TDraftAgent, TCreateResult>({
       onCreateSuccess,
       t,
       updatePendingAgentId,
-      isVoiceModeStart,
     ],
   );
 
   // oxlint-disable-next-line complexity
   const handleCreateFromInput = useCallback(
-    async ({ text, attachments, cwd }: SubmitContext) => {
+    async ({ text, attachments, cwd, voiceModeStart }: SubmitContext) => {
       const existing = useCreateFlowStore.getState().pendingByDraftId[draftId];
       if (
         isSubmitting ||
@@ -296,7 +284,7 @@ export function useDraftAgentCreateFlow<TDraftAgent, TCreateResult>({
       const images = wirePayload.images;
 
       const hasAttachmentContent = images.length > 0 || wirePayload.attachments.length > 0;
-      const needsPrompt = !allowEmptyText && !isVoiceModeStart();
+      const needsPrompt = !allowEmptyText && !voiceModeStart;
       const emptyError =
         !trimmedPrompt && !hasAttachmentContent && needsPrompt
           ? t("composer.errors.initialPromptRequired")
@@ -311,6 +299,7 @@ export function useDraftAgentCreateFlow<TDraftAgent, TCreateResult>({
         text: trimmedPrompt,
         attachments,
         cwd,
+        ...(voiceModeStart ? { voiceModeStart: true } : {}),
       });
       if (validationError) {
         const error = new Error(validationError);
@@ -324,6 +313,7 @@ export function useDraftAgentCreateFlow<TDraftAgent, TCreateResult>({
         timestamp: new Date(),
         ...(images.length > 0 ? { images } : {}),
         ...(wirePayload.attachments.length > 0 ? { attachments: wirePayload.attachments } : {}),
+        ...(voiceModeStart ? { voiceModeStart: true } : {}),
       };
 
       startCreateAttempt(attempt);
@@ -334,7 +324,6 @@ export function useDraftAgentCreateFlow<TDraftAgent, TCreateResult>({
     },
     [
       allowEmptyText,
-      isVoiceModeStart,
       draftId,
       getPendingServerId,
       isSubmitting,

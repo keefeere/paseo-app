@@ -234,6 +234,9 @@ export const ar: TranslationResources = {
       noClipboardImage: "لا توجد صورة في الحافظة الحالية. جرّب اللصق من لوحة المفاتيح.",
       pasteImageFailed: "تعذر لصق الصورة",
       fileTooLarge: "{{fileName}} is too large (max {{size}})",
+      voiceModeUnavailable: "الوضع الصوتي غير متاح على هذا المضيف",
+      hostDisconnected: "قم بتوصيل هذا المضيف لاستخدام الوضع الصوتي",
+      voiceModeSwitching: "يتم بدء الوضع الصوتي بالفعل",
     },
     clientCommands: {
       archiveAgent: "أرشفة الوكيل الحالي",

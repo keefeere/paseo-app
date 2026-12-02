@@ -1164,7 +1164,7 @@ interface ComposerVoiceModeButtonProps {
 }
 
 /** Whether voice mode can take the trailing disc; MessageInput decides when it does. */
-function offersVoiceMode(input: {
+export function offersVoiceMode(input: {
   isVoiceModeForAgent: boolean;
   hasAgent: boolean;
   isAgentRunning: boolean;

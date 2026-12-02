@@ -430,20 +430,21 @@ export function WorkspaceDraftComposer({
   const toast = useToast();
   const toastErrorRef = useRef(toast.error);
   toastErrorRef.current = toast.error;
-  const voiceModeStartRef = useRef(false);
 
   const startVoiceForCreatedAgent = useCallback(
     (createdAgentId: string) => {
       if (!voice || !isConnected) return;
       if (voice.isVoiceSwitching) return;
       if (voice.isVoiceModeForAgent(serverId, createdAgentId)) return;
-      void voice.startVoice(serverId, createdAgentId).catch((error) => {
-        console.error("[WorkspaceDraftComposer] Failed to start voice mode", error);
-        const message = error instanceof Error ? error.message : String(error);
-        if (message && message.trim().length > 0) {
-          toastErrorRef.current(message);
-        }
-      });
+      Promise.resolve()
+        .then(() => voice.startVoice(serverId, createdAgentId))
+        .catch((error) => {
+          console.error("[WorkspaceDraftComposer] Failed to start voice mode", error);
+          const message = error instanceof Error ? error.message : String(error);
+          if (message && message.trim().length > 0) {
+            toastErrorRef.current(message);
+          }
+        });
     },
     [voice, isConnected, serverId],
   );
@@ -454,10 +455,9 @@ export function WorkspaceDraftComposer({
       getPendingServerId: () => serverId,
       initialAttempt: initialCreateAttempt,
       allowEmptyText: allowsEmptyAutoSubmit,
-      voiceModeStart: () => voiceModeStartRef.current,
-      validateBeforeSubmit: ({ text, attachments }) => {
+      validateBeforeSubmit: ({ text, attachments, voiceModeStart }) => {
         const allowsEmptyDraftText =
-          voiceModeStartRef.current ||
+          voiceModeStart === true ||
           shouldAllowEmptyDraftText({
             allowsEmptyAutoSubmit,
             attachments,
@@ -509,32 +509,36 @@ export function WorkspaceDraftComposer({
           selectModelMessage: t("workspaceSetup.errors.selectModel"),
         });
       },
-      onCreateSuccess: ({ result }) => {
+      onCreateSuccess: ({ result, attempt }) => {
+        const shouldStartVoice = attempt.voiceModeStart === true;
         clearDraftInput("sent");
         clearWorkspaceAttachments({ scopeKey: draftAttachmentScopeKey });
         useWorkspaceDraftSubmissionStore.getState().clearDraftSetup({ draftId });
-        onCreated(result);
-        if (voiceModeStartRef.current) {
-          voiceModeStartRef.current = false;
+        // Start voice mode before the tab retarget: the created agent's composer
+        // may unmount the draft's context before the voice call can be made.
+        if (shouldStartVoice) {
           startVoiceForCreatedAgent(result.id);
         }
+        onCreated(result);
       },
     });
   const handleVoiceModeStart = useCallback(async () => {
-    if (!voice || !isConnected) return;
-    if (voice.isVoiceSwitching) return;
-    voiceModeStartRef.current = true;
-    try {
-      await handleCreateFromInput({
-        text: "",
-        attachments: [],
-        cwd: draftWorkingDirectory ?? "",
-      });
-    } catch {
-      voiceModeStartRef.current = false;
-      throw new Error("Failed to create agent for voice mode");
+    if (!voice) {
+      throw new Error(t("composer.errors.voiceModeUnavailable"));
     }
-  }, [handleCreateFromInput, voice, isConnected, draftWorkingDirectory]);
+    if (!isConnected) {
+      throw new Error(t("composer.errors.hostDisconnected"));
+    }
+    if (voice.isVoiceSwitching) {
+      throw new Error(t("composer.errors.voiceModeSwitching"));
+    }
+    await handleCreateFromInput({
+      text: "",
+      attachments: [],
+      cwd: draftWorkingDirectory ?? "",
+      voiceModeStart: true,
+    });
+  }, [handleCreateFromInput, voice, isConnected, draftWorkingDirectory, t]);
   const isReadyForPendingAutoSubmit = Boolean(
     pendingAutoSubmit &&
     draftInput.isHydrated &&

@@ -237,6 +237,9 @@ export const ru: TranslationResources = {
         "В текущем буфере обмена нет изображения. Попробуйте вставить его с клавиатуры.",
       pasteImageFailed: "Не удалось вставить изображение",
       fileTooLarge: "Файл {{fileName}} слишком большой (максимальный размер: {{size}})",
+      voiceModeUnavailable: "Голосовой режим недоступен на этом хосте",
+      hostDisconnected: "Подключитесь к этому хосту, чтобы использовать голосовой режим",
+      voiceModeSwitching: "Голосовой режим уже запускается",
     },
     clientCommands: {
       archiveAgent: "Архивировать текущего агента",

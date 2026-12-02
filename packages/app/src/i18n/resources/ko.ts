@@ -234,6 +234,9 @@ export const ko: TranslationResources = {
       noClipboardImage: "현재 클립보드에 이미지가 없습니다. 키보드에서 붙여넣기를 시도해 보세요.",
       pasteImageFailed: "이미지를 붙여넣지 못했습니다.",
       fileTooLarge: "{{fileName}}이(가) 너무 큽니다 (최대 {{size}})",
+      voiceModeUnavailable: "이 호스트에서는 음성 모드를 사용할 수 없습니다",
+      hostDisconnected: "음성 모드를 사용하려면 이 호스트에 연결하세요",
+      voiceModeSwitching: "음성 모드가 이미 시작되고 있습니다",
     },
     clientCommands: {
       archiveAgent: "현재 에이전트 보관",

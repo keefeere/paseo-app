@@ -240,6 +240,9 @@ export const fr: TranslationResources = {
         "Aucune image dans le presse-papiers. Essayez de coller depuis votre clavier.",
       pasteImageFailed: "Impossible de coller l’image",
       fileTooLarge: "{{fileName}} est trop volumineux (maximum {{size}})",
+      voiceModeUnavailable: "Le mode vocal n'est pas disponible sur cet hôte",
+      hostDisconnected: "Connectez cet hôte pour utiliser le mode vocal",
+      voiceModeSwitching: "Le mode vocal est déjà en cours de démarrage",
     },
     clientCommands: {
       archiveAgent: "Archiver l’agent actuel",
