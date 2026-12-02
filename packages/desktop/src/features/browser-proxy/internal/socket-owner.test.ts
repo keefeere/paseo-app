@@ -38,7 +38,7 @@ describe("OS loopback socket owner verification", () => {
     child.stdout.write("1\n");
     await expect(slow).resolves.toBe(true);
     const stalled = worker.lookup({ clientPort: 50001, serverPort: 8080 });
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(15_000);
     await expect(stalled).resolves.toBe(false);
     expect(child.kill).toHaveBeenCalledOnce();
     worker.dispose();

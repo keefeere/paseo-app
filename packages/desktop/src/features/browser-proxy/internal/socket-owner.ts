@@ -39,7 +39,7 @@ const LINUX_LOOPBACK_IPV4_HEX = "0100007F";
 const LINUX_LOOPBACK_IPV4_MAPPED_IPV6_HEX = "0000000000000000FFFF00000100007F";
 const LOOKUP_TIMEOUT_MS = 3_000;
 // A cold Windows PowerShell/NetTCPIP/CIM startup can exceed the normal lookup timeout.
-const WINDOWS_LOOKUP_TIMEOUT_MS = 10_000;
+const WINDOWS_LOOKUP_TIMEOUT_MS = 15_000;
 const WINDOWS_WORKER_SCRIPT = [
   "$selfSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value;",
   "$cache = @{};",
