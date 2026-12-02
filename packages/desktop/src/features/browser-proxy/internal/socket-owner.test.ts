@@ -1,12 +1,48 @@
-import { describe, expect, test } from "vitest";
+import { spawn } from "node:child_process";
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   createOsSocketOwnerVerifier,
+  createPersistentWindowsPowerShellWorker,
   findDarwinLoopbackSocketUid,
   findLinuxLoopbackSocketUid,
   parseWindowsLoopbackSocketOwner,
 } from "./socket-owner.js";
 
+vi.mock("node:child_process", async (importOriginal) => {
+  const original = await importOriginal<typeof import("node:child_process")>();
+  return { ...original, spawn: vi.fn() };
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.resetAllMocks();
+});
+
 describe("OS loopback socket owner verification", () => {
+  test("accepts a slow Windows owner check but rejects a stalled worker", async () => {
+    vi.useFakeTimers();
+    const child = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(),
+      stdout: new PassThrough(),
+      stderr: new PassThrough(),
+      killed: false,
+      exitCode: null,
+      kill: vi.fn(),
+    });
+    vi.mocked(spawn).mockReturnValue(child as unknown as ReturnType<typeof spawn>);
+    const worker = createPersistentWindowsPowerShellWorker();
+    const slow = worker.lookup({ clientPort: 50000, serverPort: 8080 });
+    await vi.advanceTimersByTimeAsync(5_000);
+    child.stdout.write("1\n");
+    await expect(slow).resolves.toBe(true);
+    const stalled = worker.lookup({ clientPort: 50001, serverPort: 8080 });
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(stalled).resolves.toBe(false);
+    expect(child.kill).toHaveBeenCalledOnce();
+    worker.dispose();
+  });
   test("parses Linux /proc/net/tcp for matching 127.0.0.1 client->server connection UID", () => {
     // 127.0.0.1 in little-endian hex is 0100007F.
     // clientPort = 45678 = 0xB26E, serverPort = 1080 = 0x0438
