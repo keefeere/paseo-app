@@ -16,9 +16,13 @@ const DISABLED_E2E_SPEECH_ENV = {
   PASEO_VOICE_TTS_PROVIDER: "openai",
 } as const;
 
-export function withDisabledE2ESpeechEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+export function withDisabledE2ESpeechEnv(
+  env: NodeJS.ProcessEnv,
+  overrides: Record<string, string | undefined> = {},
+): NodeJS.ProcessEnv {
   // Default app E2E does not cover speech flows; keep restarts from starting
-  // background local-model downloads for unrelated tests.
+  // background local-model downloads for unrelated tests. Specs that exercise
+  // speech pass explicit overrides; the overrides win over the disabled defaults.
   const next: NodeJS.ProcessEnv = {
     ...env,
     ...DISABLED_E2E_SPEECH_ENV,
@@ -28,5 +32,5 @@ export function withDisabledE2ESpeechEnv(env: NodeJS.ProcessEnv): NodeJS.Process
     delete next[key];
   }
 
-  return next;
+  return { ...next, ...overrides };
 }
