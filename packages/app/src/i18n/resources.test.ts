@@ -14,7 +14,7 @@ import { ru } from "./resources/ru";
 import { uk } from "./resources/uk";
 import { zhCN } from "./resources/zh-CN";
 
-const locales = { ar, es, fr, ja, ko, "pt-BR": ptBR, ru, "zh-CN": zhCN } satisfies Record<
+const locales = { ar, es, fr, ja, ko, "pt-BR": ptBR, ru, uk, "zh-CN": zhCN } satisfies Record<
   Exclude<SupportedLocale, "en">,
   unknown
 >;
@@ -480,12 +480,8 @@ describe("translation resources", () => {
     expect(ja.settings.providers.models.many).toBe("{{count}}つのモデル");
     expect(ptBR.settings.providers.models.many).toBe("{{count}} modelos");
     expect(ru.settings.providers.models.many).toBe("{{count}} моделей");
-<<<<<<< HEAD
     expect(zhCN.settings.providers.models.many).toBe("{{count}} 个模型");
-=======
     expect(uk.settings.providers.models.many).toBe("{{count}} моделей");
-    expect(zhCN.settings.providers.models.many).toBe("{{count}} 个 Model");
->>>>>>> 2e796c046 (feat(i18n): add Ukrainian UI localization matching v0.15.0)
   });
 
   it("preserves reviewed Korean status labels", () => {
