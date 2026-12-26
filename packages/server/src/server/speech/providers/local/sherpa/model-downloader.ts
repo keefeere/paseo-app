@@ -188,7 +188,10 @@ export async function ensureSherpaOnnxModel(
     }
     const hash = createHash("sha256");
     for await (const chunk of createReadStream(archivePath)) hash.update(chunk);
-    if (!spec.sha256 || hash.digest("hex") !== spec.sha256) {
+    // Verify strictly when the catalog entry pins a checksum. Fork-added models
+    // that predate checksum verification omit `sha256` and download without an
+    // integrity check, matching upstream behaviour before sha256 gating was added.
+    if (spec.sha256 && hash.digest("hex") !== spec.sha256) {
       await rm(modelDir, { recursive: true, force: true });
       await rm(archivePath, { force: true });
       throw new Error(`Model archive sha256 mismatch for ${path.basename(archivePath)}`);

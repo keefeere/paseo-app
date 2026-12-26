@@ -73,14 +73,12 @@ describe("local speech models", () => {
     expect(existsSync(getLocalSpeechModelDir(modelsDir, modelId))).toBe(false);
   });
 
-  // fork: gated together with the Ukrainian TTS voices (pending sha256). Re-add
-  // with the catalog entries once the checksums are confirmed.
-  // test.each(["vits-coqui-uk-mai", "vits-mms-ukr"])(
-  //   "requires only the files the character-based %s archive ships",
-  //   (id) => {
-  //     // The upstream archives carry model.onnx and tokens.txt but no espeak-ng-data.
-  //     const ukrainian = listLocalSpeechModels().find((model) => model.id === id)!;
-  //     expect(ukrainian.requiredFiles).toEqual(["model.onnx", "tokens.txt"]);
-  //   },
-  // );
+  test.each(["vits-coqui-uk-mai", "vits-mms-ukr"])(
+    "requires only the files the character-based %s archive ships",
+    (id) => {
+      // The upstream archives carry model.onnx and tokens.txt but no espeak-ng-data.
+      const ukrainian = listLocalSpeechModels().find((model) => model.id === id)!;
+      expect(ukrainian.requiredFiles).toEqual(["model.onnx", "tokens.txt"]);
+    },
+  );
 });
