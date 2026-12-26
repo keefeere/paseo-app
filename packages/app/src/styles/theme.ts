@@ -715,7 +715,27 @@ export function themeContentMaxWidth(
 // them at runtime via `UnistylesRuntime.updateTheme`. The remaining tokens keep their
 // literal types.
 interface CommonTheme {
-  spacing: typeof SPACING;
+  spacing: Record<keyof typeof SPACING, number>;
+  textSpacing: Record<keyof typeof SPACING, number>;
+  textLineHeight: number;
+  sidebarSpacing: Record<keyof typeof SPACING, number>;
+  sidebarRow: {
+    minHeight: number;
+    controlHeight: number;
+    lineHeight: number;
+    tightHeight: number;
+    /** Touch-sized row heights; compact sidebar settings can reduce the default 44pt target. */
+    touchMinHeight: number;
+    touchTightHeight: number;
+    /** Title line height of a workspace row, scaled with the slider. */
+    titleLineHeight: number;
+    /** Meta line height of a workspace row, scaled with the slider. */
+    metaLineHeight: number;
+    /** Settings sidebar category row height, scaled with the slider (52pt at 100%). */
+    navMinHeight: number;
+  };
+  /** Pointer-only control heights and tight-row heights scaled by interface airiness. */
+  uiRow: { tightHeight: number; controlSm: number; controlMd: number };
   fontSize: Record<keyof typeof FONT_SIZE, number>;
   fontFamily: { ui: string; mono: string };
   lineHeight: Record<keyof typeof LINE_HEIGHT, number>;
@@ -729,6 +749,22 @@ interface CommonTheme {
 
 const commonTheme: CommonTheme = {
   spacing: SPACING,
+  textSpacing: SPACING,
+  textLineHeight: 1.4,
+  sidebarSpacing: SPACING,
+  sidebarRow: {
+    minHeight: 24,
+    controlHeight: 24,
+    lineHeight: 20,
+    tightHeight: 28,
+    // The 100% default from the appearance updater; the updater recomputes it.
+    touchMinHeight: 44,
+    touchTightHeight: 44,
+    titleLineHeight: 20,
+    metaLineHeight: 16,
+    navMinHeight: 52,
+  },
+  uiRow: { tightHeight: 28, controlSm: 28, controlMd: 32 },
   fontSize: FONT_SIZE,
   fontFamily: { ui: DEFAULT_UI_FONT_STACK, mono: DEFAULT_MONO_FONT_STACK },
   lineHeight: LINE_HEIGHT,
