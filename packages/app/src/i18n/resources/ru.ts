@@ -3390,6 +3390,20 @@ export const ru: TranslationResources = {
         codeSizeHint: "Используется для кода, диффов и вывода терминала",
         codeSizeAccessibility: "Размер шрифта кода",
       },
+      spacing: {
+        title: "Spacing",
+        uiSpacingPercent: "Interface spacing",
+        uiSpacingPercentHint: "Gaps and padding, independent of font size",
+        textSpacingPercent: "Paragraph and block spacing",
+        textSpacingPercentHint: "Gaps between paragraphs, blocks, and conversation items",
+        textLineHeightPercent: "Line height",
+        textLineHeightPercentHint:
+          "Line height relative to font size (independent of paragraph spacing)",
+        sidebarSpacingPercent: "Sidebar row spacing",
+        sidebarSpacingPercentHint:
+          "Row height and vertical padding in the sidebar, independent of interface airiness",
+        info: "Block and interface spacing default to 100%; line height to 140%. Saved only on this device.",
+      },
       layout: {
         title: "Макет",
         contentWidth: "Ширина содержимого",

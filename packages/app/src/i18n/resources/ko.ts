@@ -3363,6 +3363,20 @@ export const ko: TranslationResources = {
         codeSizeHint: "코드, diff 및 터미널 출력에 사용됩니다",
         codeSizeAccessibility: "코드 글꼴 크기",
       },
+      spacing: {
+        title: "Spacing",
+        uiSpacingPercent: "Interface spacing",
+        uiSpacingPercentHint: "Gaps and padding, independent of font size",
+        textSpacingPercent: "Paragraph and block spacing",
+        textSpacingPercentHint: "Gaps between paragraphs, blocks, and conversation items",
+        textLineHeightPercent: "Line height",
+        textLineHeightPercentHint:
+          "Line height relative to font size (independent of paragraph spacing)",
+        sidebarSpacingPercent: "Sidebar row spacing",
+        sidebarSpacingPercentHint:
+          "Row height and vertical padding in the sidebar, independent of interface airiness",
+        info: "Block and interface spacing default to 100%; line height to 140%. Saved only on this device.",
+      },
       layout: {
         title: "레이아웃",
         contentWidth: "콘텐츠 너비",
