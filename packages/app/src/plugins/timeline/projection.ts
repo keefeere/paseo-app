@@ -1,9 +1,10 @@
+import type { AgentTimelineItem, ToolCallTimelineItem } from "@getpaseo/protocol/agent-types";
 import type {
-  AgentTimelineImage,
-  AgentTimelineItem,
-  ToolCallTimelineItem,
-} from "@getpaseo/protocol/agent-types";
-import type { AgentToolCallData, PluginTimelineStreamItem, StreamItem } from "@/types/stream";
+  AgentToolCallData,
+  DaemonUploadedImageAttachment,
+  PluginTimelineStreamItem,
+  StreamItem,
+} from "@/types/stream";
 import { cloneAndFreeze } from "../freeze";
 import type { TimelineItemTransform } from "./model";
 
@@ -49,7 +50,8 @@ function sourceTimelineItem(item: StreamItem): AgentTimelineItem | null {
         ...(item.images
           ? {
               images: item.images.filter(
-                (image): image is AgentTimelineImage => "mediaType" in image,
+                (image): image is DaemonUploadedImageAttachment =>
+                  image.storageType === "daemon-upload",
               ),
             }
           : {}),

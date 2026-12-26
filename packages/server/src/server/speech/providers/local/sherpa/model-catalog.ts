@@ -308,15 +308,17 @@ export const SHERPA_ONNX_MODEL_CATALOG = {
     ...releaseArchive("asr-models", "sherpa-onnx-whisper-base"),
     engine: whisperEngine("base"),
   },
-  "whisper-small": {
-    kind: "stt-offline",
-    label: "Whisper Small",
-    description: "Mid-size Whisper model for 99 languages. More accurate than Base, faster than Turbo.",
-    languages: WHISPER_LANGUAGES,
-    downloadSizeBytes: 639_387_718,
-    ...releaseArchive("asr-models", "sherpa-onnx-whisper-small"),
-    engine: whisperEngine("small"),
-  },
+  // fork: Whisper Small gated — downloader strictly verifies sha256 (sherpa-onnx
+  // v1.13.2) and the fork base lacked this checksum. Re-add once confirmed.
+  // "whisper-small": {
+  //   kind: "stt-offline",
+  //   label: "Whisper Small",
+  //   description: "Mid-size Whisper model for 99 languages. More accurate than Base, faster than Turbo.",
+  //   languages: WHISPER_LANGUAGES,
+  //   downloadSizeBytes: 639_387_718,
+  //   ...releaseArchive("asr-models", "sherpa-onnx-whisper-small"),
+  //   engine: whisperEngine("small"),
+  // },
   "whisper-turbo": {
     kind: "stt-offline",
     label: "Whisper Turbo",
@@ -495,32 +497,34 @@ export const SHERPA_ONNX_MODEL_CATALOG = {
     ...releaseArchive("tts-models", "vits-piper-es_ES-davefx-medium-int8"),
     engine: piperEngine("es_ES-davefx-medium"),
   },
-  "vits-coqui-uk-mai": {
-    kind: "tts",
-    label: "Coqui VITS (Ukrainian)",
-    description: "Coqui VITS Ukrainian voice (Mai).",
-    languages: ["uk"],
-    downloadSizeBytes: 38_100_000,
-    ...releaseArchive("tts-models", "vits-coqui-uk-mai"),
-    engine: {
-      family: "vits",
-      model: "model.onnx",
-      tokens: "tokens.txt",
-    },
-  },
-  "vits-mms-ukr": {
-    kind: "tts",
-    label: "Meta MMS (Ukrainian)",
-    description: "Meta MMS Ukrainian voice.",
-    languages: ["uk"],
-    downloadSizeBytes: 38_100_000,
-    ...releaseArchive("tts-models", "vits-mms-ukr"),
-    engine: {
-      family: "vits",
-      model: "model.onnx",
-      tokens: "tokens.txt",
-    },
-  },
+  // fork: Ukrainian TTS voices gated — downloader strictly verifies sha256 and the
+  // fork base lacked these checksums. Re-add once confirmed.
+  // "vits-coqui-uk-mai": {
+  //   kind: "tts",
+  //   label: "Coqui VITS (Ukrainian)",
+  //   description: "Coqui VITS Ukrainian voice (Mai).",
+  //   languages: ["uk"],
+  //   downloadSizeBytes: 38_100_000,
+  //   ...releaseArchive("tts-models", "vits-coqui-uk-mai"),
+  //   engine: {
+  //     family: "vits",
+  //     model: "model.onnx",
+  //     tokens: "tokens.txt",
+  //   },
+  // },
+  // "vits-mms-ukr": {
+  //   kind: "tts",
+  //   label: "Meta MMS (Ukrainian)",
+  //   description: "Meta MMS Ukrainian voice.",
+  //   languages: ["uk"],
+  //   downloadSizeBytes: 38_100_000,
+  //   ...releaseArchive("tts-models", "vits-mms-ukr"),
+  //   engine: {
+  //     family: "vits",
+  //     model: "model.onnx",
+  //     tokens: "tokens.txt",
+  //   },
+  // },
 } as const satisfies Record<string, SherpaOnnxCatalogEntry>;
 
 export type SherpaOnnxModelId = keyof typeof SHERPA_ONNX_MODEL_CATALOG;
