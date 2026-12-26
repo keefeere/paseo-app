@@ -98,7 +98,13 @@ const styles = StyleSheet.create((theme) => ({
   // trailing button line up.
   nestedRow: {
     paddingVertical: theme.spacing[2],
-    minHeight: mapLayout(CONTROL_HEIGHTS.sm, (height) => height + theme.spacing[2] * 2),
+    minHeight: mapLayout(
+      {
+        xs: typeof CONTROL_HEIGHTS.sm === "number" ? CONTROL_HEIGHTS.sm : CONTROL_HEIGHTS.sm.xs,
+        md: theme.uiRow.controlSm,
+      },
+      (height) => height + theme.spacing[2] * 2,
+    ),
   },
   // A list row is a touch target tall on every input; a switch still fits inside its padding.
   listRow: {
