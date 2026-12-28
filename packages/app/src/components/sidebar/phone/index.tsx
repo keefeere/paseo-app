@@ -15,7 +15,11 @@ import {
   SidebarListBottomInsetsProvider,
   type SidebarListBottomInsets,
 } from "@/components/sidebar/sidebar-list-scroll";
-import { leadingLineGap, sidebarMetrics } from "@/components/sidebar/sidebar-metrics";
+import {
+  leadingLineGap,
+  sidebarSpacingRatio,
+  sidebarMetricsForTheme,
+} from "@/components/sidebar/sidebar-metrics";
 import { SidebarSectionRule } from "@/components/sidebar/sidebar-section-header";
 import { iconSizeFor } from "@/components/ui/control-geometry";
 import { FloatingCapsule } from "@/components/ui/floating-action-button";
@@ -219,7 +223,7 @@ export const PhoneListTopView = memo(function PhoneListTopView({
 const styles = StyleSheet.create((theme) => ({
   leadingLine: {
     paddingTop: theme.spacing[2],
-    marginBottom: leadingLineGap(TOP_LINE_HEIGHT, iconSizeFor("md")),
+    marginBottom: leadingLineGap(TOP_LINE_HEIGHT, iconSizeFor("md"), sidebarSpacingRatio(theme)),
   },
   closeLine: (rightInset: number) => ({
     height: TOP_LINE_HEIGHT,
@@ -243,6 +247,6 @@ const styles = StyleSheet.create((theme) => ({
   usageStrip: {
     paddingHorizontal: theme.spacing[2],
     paddingTop: theme.spacing[1],
-    paddingBottom: sidebarMetrics(theme.fontSize.base).itemGap,
+    paddingBottom: sidebarMetricsForTheme(theme).itemGap,
   },
 }));

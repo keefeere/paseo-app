@@ -8,8 +8,8 @@ import {
   type SizingValue,
 } from "@/components/ui/control-geometry";
 import { initialUiBaseFontSize } from "@/constants/presentation";
-import { density, TIGHT_ROW_HEIGHTS } from "@/styles/density";
-import { SPACING } from "@/styles/theme";
+import { ROW_HEIGHTS, TIGHT_ROW_HEIGHTS } from "@/styles/density";
+import { SPACING, type Theme } from "@/styles/theme";
 
 /**
  * The sidebar list's shared measurements: how tall each kind of item is, where a section's
@@ -42,8 +42,21 @@ function scaleSidebarMetric(value: number, scale: number): number {
   return Math.round(value * scale);
 }
 
-function scaleSidebarLayout(value: LayoutValue, scale: number): LayoutValue {
-  return mapLayout(value, (height) => scaleSidebarMetric(height, scale));
+/**
+ * Fork: the Sidebar row spacing slider, as a ratio of its 100% default. The appearance updater
+ * scales `theme.sidebarSpacing` by it, so the ratio reads back from any step.
+ */
+export function sidebarSpacingRatio(theme: Pick<Theme, "sidebarSpacing">): number {
+  return theme.sidebarSpacing[4] / SPACING[4];
+}
+
+/**
+ * How much of its default padding and section spacing the sidebar keeps at a slider ratio: all of
+ * it at 100%, a quarter at 0% so every section distance stays positive, a little more above 100%.
+ * Glyphs and text lines are not spacing, so they keep their size.
+ */
+function sidebarSpacingShare(ratio: number): number {
+  return 0.25 + 0.75 * Math.min(1.25, Math.max(0, ratio));
 }
 
 /** What a sidebar list item is, as far as the spacing around it goes. */
@@ -105,22 +118,44 @@ const SIDEBAR_ITEM_GAP = SPACING[0.5];
 /** Each item's press area reaches across its half of the gaps beside it. */
 export const SIDEBAR_ITEM_HIT_SLOP = { top: SIDEBAR_ITEM_GAP / 2, bottom: SIDEBAR_ITEM_GAP / 2 };
 
-export function sidebarMetrics(baseFontSize: number, defaultFontSize = initialUiBaseFontSize) {
+/**
+ * The sidebar's measurements at an interface font size and, in the fork, a Sidebar row spacing
+ * ratio (`sidebarSpacingRatio`). Below 100% rows, headers and section gaps tighten on touch and
+ * pointer sizing alike; at 100% every value is upstream's.
+ */
+export function sidebarMetrics(
+  baseFontSize: number,
+  defaultFontSize = initialUiBaseFontSize,
+  spacingRatio = 1,
+) {
   const scale = sidebarScale(baseFontSize, defaultFontSize);
+  const share = sidebarSpacingShare(spacingRatio);
+  // The row's text lines give up at most 2px and 1px at 0%, and never grow past their default.
+  const tightness = 1 - Math.min(1, Math.max(0, spacingRatio));
   const px = (value: number) => scaleSidebarMetric(value, scale);
+  const spaced = (value: number) => px(value) * share;
   const scaled = (values: SizingValue) => perSizing((sizing) => px(values[sizing]));
-  const titleLine = px(SIDEBAR_ROW_TITLE_LINE);
-  const rowPadding = px(SIDEBAR_ROW_PADDING);
-  const itemGap = px(SIDEBAR_ITEM_GAP);
+  const titleLine = px(SIDEBAR_ROW_TITLE_LINE - 2 * tightness);
+  const rowPadding = spaced(SIDEBAR_ROW_PADDING);
+  const itemGap = spaced(SIDEBAR_ITEM_GAP);
   const textLine = px(SIDEBAR_TEXT_LINE);
+  /** A box that keeps `content` and only the slider's share of the padding around it. */
+  function spacedBox(heights: SizingValue, content: SizingValue) {
+    return perSizing((sizing) => content[sizing] + (heights[sizing] - content[sizing]) * share);
+  }
+  const textContent = { touch: textLine, pointer: textLine };
   const heights = {
-    headerRow: scaled(ONE_LINE_ROW_HEIGHTS),
-    groupHeader: scaled({ touch: TOUCH_TARGET, pointer: 30 }),
-    link: scaled({ touch: 36, pointer: 24 }),
+    headerRow: spacedBox(scaled(ONE_LINE_ROW_HEIGHTS), LEADING_GLYPH),
+    groupHeader: spacedBox(scaled({ touch: TOUCH_TARGET, pointer: 30 }), LEADING_GLYPH),
+    link: spacedBox(scaled({ touch: 36, pointer: 24 }), textContent),
   };
-  const above = perSizing((sizing) => px(TITLE_PADDINGS[sizing].above));
-  const below = perSizing((sizing) => px(TITLE_PADDINGS[sizing].below));
-  const bar = scaled(SECTION_HEADER_HEIGHTS);
+  // A row's minimum is its title line plus the slider's share of the rest.
+  const rowHeights = perSizing(
+    (sizing) => titleLine + (px(ROW_HEIGHTS[sizing]) - px(SIDEBAR_ROW_TITLE_LINE)) * share,
+  );
+  const above = perSizing((sizing) => spaced(TITLE_PADDINGS[sizing].above));
+  const below = perSizing((sizing) => spaced(TITLE_PADDINGS[sizing].below));
+  const bar = spacedBox(scaled(SECTION_HEADER_HEIGHTS), textContent);
 
   function inset(kind: SidebarItemKind, sizing: ControlSizing, edge: "first" | "last") {
     const glyph = LEADING_GLYPH[sizing];
@@ -132,22 +167,29 @@ export function sidebarMetrics(baseFontSize: number, defaultFontSize = initialUi
     const content = kind === "link" ? textLine : glyph;
     return (heights[kind][sizing] - content) / 2;
   }
+  // A tight slider at a large font can ask for less than nothing: the text line's centring does
+  // not shrink with the spacing. The section then keeps its content flush instead.
   function lead(kind: SidebarItemKind) {
     return bySizing(
-      perSizing(
-        (sizing) => px(TITLE_TO_CONTENT[sizing]) - below[sizing] - inset(kind, sizing, "first"),
+      perSizing((sizing) =>
+        Math.max(
+          0,
+          spaced(TITLE_TO_CONTENT[sizing]) - below[sizing] - inset(kind, sizing, "first"),
+        ),
       ),
     );
   }
   function tail(kind: SidebarItemKind) {
     return bySizing(
-      perSizing(
-        (sizing) =>
-          px(SECTION_TO_TITLE[sizing]) -
-          inset(kind, sizing, "last") -
-          itemGap -
-          SECTION_RULES[sizing] -
-          above[sizing],
+      perSizing((sizing) =>
+        Math.max(
+          0,
+          spaced(SECTION_TO_TITLE[sizing]) -
+            inset(kind, sizing, "last") -
+            itemGap -
+            SECTION_RULES[sizing] -
+            above[sizing],
+        ),
       ),
     );
   }
@@ -159,18 +201,21 @@ export function sidebarMetrics(baseFontSize: number, defaultFontSize = initialUi
     textLine,
     lead,
     tail,
-    metaLine: px(SIDEBAR_ROW_META_LINE),
+    metaLine: px(SIDEBAR_ROW_META_LINE - tightness),
     groupFontSize: px(13),
-    compactPadding: px(SPACING[1]),
-    groupPadding: px(SPACING[3.5]),
-    rowHeight: scaleSidebarLayout(density.rowHeight, scale),
+    compactPadding: spaced(SPACING[1]),
+    groupPadding: spaced(SPACING[3.5]),
+    rowHeight: bySizing(rowHeights),
     groupHeight: bySizing(heights.groupHeader),
     linkHeight: bySizing(heights.link),
     compactHeight: bySizing(heights.headerRow),
     sectionHeight: bySizing(bar),
     sectionTop: bySizing(above),
     sectionBottom: bySizing(below),
-    foldedTail: scaleSidebarLayout(SIDEBAR_FOLDED_SECTION_TAIL, scale),
+    foldedTail: mapLayout(
+      SIDEBAR_FOLDED_SECTION_TAIL,
+      (height) => scaleSidebarMetric(height, scale) * share,
+    ),
     ruledHeight: bySizing(perSizing((sizing) => bar[sizing] + SECTION_RULES[sizing])),
   };
 }
@@ -186,18 +231,27 @@ export function sectionHeaderHitSlop(sizing: ControlSizing): {
 
 /**
  * Under a line of `height` that leads the list and centres a glyph of `glyph`, such as the phone
- * list's close button line: the first bar follows it as it follows a section.
+ * list's close button line: the first bar follows it as it follows a section. The section spacing
+ * follows the fork's Sidebar row spacing ratio; the line itself does not.
  */
-export function leadingLineGap(height: number, glyph: SizingValue): LayoutValue {
+export function leadingLineGap(height: number, glyph: SizingValue, spacingRatio = 1): LayoutValue {
+  const share = sidebarSpacingShare(spacingRatio);
   return bySizing(
-    perSizing(
-      (sizing) =>
-        SECTION_TO_TITLE[sizing] -
-        (height - glyph[sizing]) / 2 -
-        SECTION_RULES[sizing] -
-        TITLE_PADDINGS[sizing].above,
+    perSizing((sizing) =>
+      Math.max(
+        0,
+        SECTION_TO_TITLE[sizing] * share -
+          (height - glyph[sizing]) / 2 -
+          SECTION_RULES[sizing] -
+          TITLE_PADDINGS[sizing].above * share,
+      ),
     ),
   );
+}
+
+/** `sidebarMetrics` for a theme: its interface font size and Sidebar row spacing. */
+export function sidebarMetricsForTheme(theme: Pick<Theme, "fontSize" | "sidebarSpacing">) {
+  return sidebarMetrics(theme.fontSize.base, initialUiBaseFontSize, sidebarSpacingRatio(theme));
 }
 
 /**

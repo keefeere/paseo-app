@@ -1,7 +1,7 @@
 import {
-  sidebarMetrics,
   TRAILING_TEXT_END_MARGIN,
   TRAILING_TEXT_OVERHANG,
+  sidebarMetricsForTheme,
 } from "@/components/sidebar/sidebar-metrics";
 import { memo, useMemo, useCallback, useState, type ReactNode } from "react";
 import { Text, View, type PointerEvent, type ViewStyle } from "react-native";
@@ -522,7 +522,7 @@ function getStatusDotColorStyle(bucket: SidebarStateBucket) {
 }
 
 export const sidebarWorkspaceRowStyles = StyleSheet.create((theme) => {
-  const metrics = sidebarMetrics(theme.fontSize.base);
+  const metrics = sidebarMetricsForTheme(theme);
   return {
     rowRight: {
       flexDirection: "row",
@@ -781,7 +781,7 @@ export function SidebarWorkspaceTrailingActionOverlay({
 // The status dot centres on the title's first line, so both share its line height.
 
 const styles = StyleSheet.create((theme) => {
-  const metrics = sidebarMetrics(theme.fontSize.base);
+  const metrics = sidebarMetricsForTheme(theme);
   return {
     workspaceRowContent: {
       position: "relative",

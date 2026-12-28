@@ -1,4 +1,4 @@
-import { sidebarMetrics } from "@/components/sidebar/sidebar-metrics";
+import { sidebarMetricsForTheme } from "@/components/sidebar/sidebar-metrics";
 import { ActivityIndicator, View, type ViewStyle } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
@@ -245,7 +245,7 @@ function getStatusDotColorStyle(bucket: ProjectStatusBadgeDotBucket): ViewStyle 
 }
 
 const styles = StyleSheet.create((theme) => {
-  const metrics = sidebarMetrics(theme.fontSize.base);
+  const metrics = sidebarMetricsForTheme(theme);
   // Dot statuses sit *inside* the shell rather than replacing it, so they carry the same ring
   // the alert does. The geometry is shared here and baked into each colored variant so the
   // style prop stays a single stable object; the colors come from the one bucket-to-color map

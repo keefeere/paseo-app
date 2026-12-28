@@ -1,7 +1,7 @@
 import {
-  sidebarMetrics,
   SIDEBAR_ITEM_HIT_SLOP,
   SIDEBAR_ONE_LINE_ROW_HEIGHT,
+  sidebarMetricsForTheme,
 } from "@/components/sidebar/sidebar-metrics";
 import {
   useCallback,
@@ -180,7 +180,7 @@ const ROW_ICON_SIZES: Record<SidebarHeaderRowVariant, DensityIconSizes> = {
 };
 
 const styles = StyleSheet.create((theme) => {
-  const metrics = sidebarMetrics(theme.fontSize.base);
+  const metrics = sidebarMetricsForTheme(theme);
   return {
     container: {
       paddingHorizontal: theme.spacing[2],

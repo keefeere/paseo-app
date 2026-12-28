@@ -1,4 +1,4 @@
-import { sidebarMetrics } from "@/components/sidebar/sidebar-metrics";
+import { sidebarMetricsForTheme } from "@/components/sidebar/sidebar-metrics";
 import type { WorkspaceRowBadgeTone } from "@getpaseo/plugin/client/ui";
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
@@ -72,7 +72,7 @@ function textToneStyle(tone: WorkspaceRowBadgeTone) {
 }
 
 const styles = StyleSheet.create((theme) => {
-  const metrics = sidebarMetrics(theme.fontSize.base);
+  const metrics = sidebarMetricsForTheme(theme);
   return {
     item: {
       flexDirection: "row",

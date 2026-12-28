@@ -1,9 +1,9 @@
 import {
-  sidebarMetrics,
   SIDEBAR_CONTENT_END_INSET,
   SIDEBAR_TRAILING_CONTROL_GAP,
   TRAILING_GLYPH_INSET,
   trailingRailMargin,
+  sidebarMetricsForTheme,
 } from "@/components/sidebar/sidebar-metrics";
 import { useCallback } from "react";
 import { Text, View, type GestureResponderEvent } from "react-native";
@@ -33,7 +33,7 @@ const foregroundMutedColorMapping = (theme: Theme) => ({ color: theme.colors.for
  * shorter and by its muted, heavier name, not by an indent.
  */
 export const sidebarGroupStyles = StyleSheet.create((theme) => {
-  const metrics = sidebarMetrics(theme.fontSize.base);
+  const metrics = sidebarMetricsForTheme(theme);
   return {
     // Every group block ends with the same space, open or folded, so the gap between two groups,
     // and between the last group and the next section's rule, is this plus a row's own gap.

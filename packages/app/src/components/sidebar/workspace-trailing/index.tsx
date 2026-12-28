@@ -1,4 +1,4 @@
-import { sidebarMetrics } from "@/components/sidebar/sidebar-metrics";
+import { sidebarMetricsForTheme } from "@/components/sidebar/sidebar-metrics";
 import { Text } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 
@@ -92,7 +92,7 @@ export function WorkspaceTimestamp({
 }
 
 const styles = StyleSheet.create((theme) => {
-  const metrics = sidebarMetrics(theme.fontSize.base);
+  const metrics = sidebarMetricsForTheme(theme);
   return {
     // A step below the project title it shares the row with. The timestamp is the one thing here
     // you never came looking for, so it sits at the bottom of the muted ramp rather than tying

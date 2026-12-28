@@ -1,4 +1,7 @@
-import { sidebarMetrics, SIDEBAR_CONTENT_END_INSET } from "@/components/sidebar/sidebar-metrics";
+import {
+  SIDEBAR_CONTENT_END_INSET,
+  sidebarMetricsForTheme,
+} from "@/components/sidebar/sidebar-metrics";
 import { useWorkspaceRowPress } from "../../../../../modules/paseo-press-feedback";
 import { memo, useCallback, useMemo, useState, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
@@ -583,7 +586,7 @@ function getSidebarWorkspaceRowStyle({
 }
 
 const styles = StyleSheet.create((theme) => {
-  const metrics = sidebarMetrics(theme.fontSize.base);
+  const metrics = sidebarMetricsForTheme(theme);
   return {
     workspaceRowContainer: {
       position: "relative",

@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { iconSizeFor, type ControlSizing } from "@/components/ui/control-geometry";
 
 import { initialUiBaseFontSize } from "@/constants/presentation";
+import { SPACING } from "@/styles/theme";
 import {
   sidebarMetrics,
+  sidebarSpacingRatio,
   leadingLineGap,
   SIDEBAR_SECTION_RULE,
   type SidebarItemKind,
@@ -16,6 +18,8 @@ interface Layout {
 }
 const BREAKPOINT = { touch: "xs", pointer: "md" } as const satisfies Record<ControlSizing, string>;
 function at(value: unknown, sizing: ControlSizing): number {
+  // Equal touch and pointer values collapse to one number.
+  if (typeof value === "number") return value;
   return (value as Layout)[BREAKPOINT[sizing]];
 }
 
@@ -134,4 +138,105 @@ describe("sidebar rows scale with the interface size", () => {
 it("adds a rule without shrinking the scaled desktop header", () => {
   const { sectionHeight, ruledHeight } = sidebarMetrics(16, 14);
   expect(at(ruledHeight, "pointer")).toBe(at(sectionHeight, "pointer") + 1);
+});
+
+// Fork: the Sidebar row spacing slider tightens rows, headers and section gaps on both sizings.
+describe("sidebar rows follow the Sidebar row spacing slider", () => {
+  const heightsOf = (m: ReturnType<typeof sidebarMetrics>) => ({
+    row: m.rowHeight,
+    group: m.groupHeight,
+    link: m.linkHeight,
+    compact: m.compactHeight,
+    section: m.sectionHeight,
+  });
+
+  it("keeps every value at 100%", () => {
+    const full = sidebarMetrics(initialUiBaseFontSize, initialUiBaseFontSize, 1);
+    expect(heightsOf(full)).toEqual(heightsOf(metrics));
+    expect(full).toEqual(
+      expect.objectContaining({
+        rowPadding: 8,
+        itemGap: 2,
+        titleLine: 20,
+        metaLine: 16,
+        compactPadding: 4,
+        groupPadding: 14,
+      }),
+    );
+  });
+
+  it("reads the slider back from the theme's sidebar ramp", () => {
+    const ramp = (ratio: number) =>
+      Object.fromEntries(
+        Object.entries(SPACING).map(([step, value]) => [step, value * ratio]),
+      ) as typeof SPACING;
+    expect(sidebarSpacingRatio({ sidebarSpacing: ramp(0.5) })).toBe(0.5);
+    expect(sidebarSpacingRatio({ sidebarSpacing: ramp(0) })).toBe(0);
+  });
+
+  for (const sizing of SIZINGS) {
+    it(`tightens ${sizing} rows, headers and section gaps below 100%`, () => {
+      const half = sidebarMetrics(initialUiBaseFontSize, initialUiBaseFontSize, 0.5);
+      const zero = sidebarMetrics(initialUiBaseFontSize, initialUiBaseFontSize, 0);
+      for (const [name, value] of Object.entries(heightsOf(half))) {
+        const full = at(heightsOf(metrics)[name as keyof ReturnType<typeof heightsOf>], sizing);
+        const tightest = at(heightsOf(zero)[name as keyof ReturnType<typeof heightsOf>], sizing);
+        expect(at(value, sizing), name).toBeLessThan(full);
+        expect(tightest, name).toBeLessThan(at(value, sizing));
+      }
+      expect(at(half.lead("groupHeader"), sizing)).toBeLessThanOrEqual(
+        at(metrics.lead("groupHeader"), sizing),
+      );
+      expect(at(half.tail("row"), sizing)).toBeLessThan(at(metrics.tail("row"), sizing));
+    });
+
+    it(`keeps the ${sizing} glyphs and text lines readable at 0%`, () => {
+      const zero = sidebarMetrics(initialUiBaseFontSize, initialUiBaseFontSize, 0);
+      expect(zero.titleLine).toBe(metrics.titleLine - 2);
+      expect(zero.metaLine).toBe(metrics.metaLine - 1);
+      expect(zero.textLine).toBe(metrics.textLine);
+      expect(at(zero.groupHeight, sizing)).toBeGreaterThan(iconSizeFor("md")[sizing]);
+    });
+
+    it(`spaces ${sizing} sections the same around every kind at 50%`, () => {
+      const half = sidebarMetrics(initialUiBaseFontSize, initialUiBaseFontSize, 0.5);
+      const titleToGlyph = KINDS.map(
+        (kind) =>
+          at(half.sectionBottom, sizing) +
+          at(half.lead(kind), sizing) +
+          (kind === "row"
+            ? half.rowPadding + (half.titleLine - iconSizeFor("md")[sizing]) / 2
+            : (at(
+                {
+                  link: half.linkHeight,
+                  groupHeader: half.groupHeight,
+                  headerRow: half.compactHeight,
+                }[kind],
+                sizing,
+              ) -
+                (kind === "link" ? half.textLine : iconSizeFor("md")[sizing])) /
+              2),
+      );
+      for (const distance of titleToGlyph) {
+        expect(distance).toBeCloseTo(titleToGlyph[0]);
+      }
+    });
+  }
+
+  it("never asks for negative section padding at any slider and font size", () => {
+    for (const ratio of [0, 0.25, 0.5, 1, 1.25]) {
+      for (const font of [initialUiBaseFontSize, 21, 28]) {
+        const m = sidebarMetrics(font, initialUiBaseFontSize, ratio);
+        for (const sizing of SIZINGS) {
+          for (const kind of KINDS) {
+            expect(at(m.lead(kind), sizing)).toBeGreaterThanOrEqual(0);
+            expect(at(m.tail(kind), sizing)).toBeGreaterThanOrEqual(0);
+          }
+          expect(at(leadingLineGap(44, iconSizeFor("md"), ratio), sizing)).toBeGreaterThanOrEqual(
+            0,
+          );
+        }
+      }
+    }
+  });
 });

@@ -1,10 +1,10 @@
 import {
   type SidebarItemKind,
-  sidebarMetrics,
   SIDEBAR_CONTENT_END_INSET,
   SIDEBAR_TRAILING_CONTROL_GAP,
   SIDEBAR_SECTION_RULE,
   sectionHeaderHitSlop,
+  sidebarMetricsForTheme,
 } from "@/components/sidebar/sidebar-metrics";
 import { useCallback, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { Text, View } from "react-native";
@@ -151,7 +151,7 @@ export function SidebarSectionHeader({
 }
 
 const styles = StyleSheet.create((theme) => {
-  const metrics = sidebarMetrics(theme.fontSize.base);
+  const metrics = sidebarMetricsForTheme(theme);
   const header = {
     height: metrics.sectionHeight,
     marginHorizontal: -LIST_INSET,
@@ -265,7 +265,7 @@ export function SidebarSectionBody({
 }
 
 const bodyStyles = StyleSheet.create((theme) => {
-  const { lead, tail } = sidebarMetrics(theme.fontSize.base);
+  const { lead, tail } = sidebarMetricsForTheme(theme);
   return {
     "lead-row": { paddingTop: lead("row") },
     "lead-headerRow": { paddingTop: lead("headerRow") },

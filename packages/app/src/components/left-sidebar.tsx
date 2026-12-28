@@ -36,6 +36,7 @@ import {
 } from "@/components/sidebar-resize-handle-layout";
 import {
   leadingLineGap,
+  sidebarSpacingRatio,
   SIDEBAR_CONTENT_END_INSET,
   trailingRailMargin,
 } from "@/components/sidebar/sidebar-metrics";
@@ -1004,7 +1005,7 @@ const styles = StyleSheet.create((theme) => ({
   // Placed inside the scroll content rather than on the top chrome so scrolled rows pass
   // smoothly behind the top EdgeFade instead of clipping below a dead margin gap.
   desktopListTopGap: {
-    height: leadingLineGap(HEADER_INNER_HEIGHT, iconSizeFor("md")),
+    height: leadingLineGap(HEADER_INNER_HEIGHT, iconSizeFor("md"), sidebarSpacingRatio(theme)),
   },
   desktopChromeRow: {
     position: "relative",

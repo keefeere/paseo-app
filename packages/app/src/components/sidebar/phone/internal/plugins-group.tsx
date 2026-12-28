@@ -6,7 +6,7 @@ import {
   SidebarSectionBody,
   SidebarSectionHeader,
 } from "@/components/sidebar/sidebar-section-header";
-import { sidebarMetrics } from "@/components/sidebar/sidebar-metrics";
+import { sidebarMetricsForTheme } from "@/components/sidebar/sidebar-metrics";
 import { PluginSidebarItem } from "@/plugins/sidebar-items";
 import type { PluginSidebarNavItem } from "@/sidebar-nav";
 import { useSidebarCollapsedSectionsStore } from "@/stores/sidebar-collapsed-sections-store";
@@ -65,7 +65,7 @@ const styles = StyleSheet.create((theme) => ({
   },
   // Spaced like the list's rows: each with the item gap under it.
   rows: {
-    rowGap: sidebarMetrics(theme.fontSize.base).itemGap,
-    paddingBottom: sidebarMetrics(theme.fontSize.base).itemGap,
+    rowGap: sidebarMetricsForTheme(theme).itemGap,
+    paddingBottom: sidebarMetricsForTheme(theme).itemGap,
   },
 }));

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { darkHighlightColors, resolveSyntaxColors } from "@getpaseo/highlight";
 import { DEFAULT_UI_FONT_STACK, REGISTERED_THEMES, SPACING, type Theme } from "@/styles/theme";
+import { sidebarSpacingRatio } from "@/components/sidebar/sidebar-metrics";
 import { applyAppearance, type AppearanceInput } from "./apply";
 
 // Override the global react-native-unistyles mock (vitest.setup.ts) so that
@@ -41,17 +42,6 @@ interface FakeTheme {
   textSpacing: Record<keyof typeof SPACING, number>;
   textLineHeight: number;
   sidebarSpacing: Record<keyof typeof SPACING, number>;
-  sidebarRow: {
-    minHeight: number;
-    controlHeight: number;
-    lineHeight: number;
-    tightHeight: number;
-    touchMinHeight: number;
-    touchTightHeight: number;
-    titleLineHeight: number;
-    metaLineHeight: number;
-    navMinHeight: number;
-  };
   uiRow: { tightHeight: number; controlSm: number; controlMd: number };
   contentMaxWidth: Theme["contentMaxWidth"];
   colors: { foreground: string; syntax: Record<string, string> };
@@ -77,17 +67,6 @@ function makeFakeTheme(): FakeTheme {
     textSpacing: { ...SPACING },
     textLineHeight: 1.4,
     sidebarSpacing: { ...SPACING },
-    sidebarRow: {
-      minHeight: 24,
-      controlHeight: 24,
-      lineHeight: 20,
-      tightHeight: 28,
-      touchMinHeight: 44,
-      touchTightHeight: 44,
-      titleLineHeight: 20,
-      metaLineHeight: 16,
-      navMinHeight: 52,
-    },
     uiRow: { tightHeight: 28, controlSm: 28, controlMd: 32 },
     contentMaxWidth: 820,
     colors: { foreground: "#fff", syntax: {} },
@@ -182,59 +161,15 @@ describe("applyAppearance", () => {
     expect(result.fontSize.content).toBe(15);
   });
 
-  it("makes zero-density rows about half as tall without shrinking fonts or horizontal spacing", () => {
-    applyAppearance(makeInput({ sidebarSpacingPercent: 0 }));
-    const compact = runCapturedUpdater();
-    expect(compact.sidebarRow).toEqual({
-      minHeight: 16.8,
-      controlHeight: 16,
-      lineHeight: 16.8,
-      tightHeight: 16,
-      touchMinHeight: 28,
-      touchTightHeight: 28,
-      titleLineHeight: 18,
-      metaLineHeight: 15,
-      navMinHeight: 36,
-    });
-    expect(compact.fontSize.base).toBe(14);
-    expect(compact.spacing).toEqual(SPACING);
-    expect(Object.values(compact.sidebarSpacing).every((value) => value === 0)).toBe(true);
-  });
-
-  it("tightens the touch row footprint below 100% and keeps the 44pt floor at 100%", () => {
-    applyAppearance(makeInput({ sidebarSpacingPercent: 0 }));
-    expect(runCapturedUpdater().sidebarRow.touchMinHeight).toBe(28);
-    expect(runCapturedUpdater().sidebarRow.titleLineHeight).toBe(18);
-    expect(runCapturedUpdater().sidebarRow.metaLineHeight).toBe(15);
-    expect(runCapturedUpdater().sidebarRow.navMinHeight).toBe(36);
-    updateTheme.mockClear();
-    applyAppearance(makeInput({ sidebarSpacingPercent: 50 }));
-    expect(runCapturedUpdater().sidebarRow.touchMinHeight).toBe(36);
-    expect(runCapturedUpdater().sidebarRow.titleLineHeight).toBe(19);
-    expect(runCapturedUpdater().sidebarRow.metaLineHeight).toBe(15);
-    expect(runCapturedUpdater().sidebarRow.navMinHeight).toBe(44);
-    updateTheme.mockClear();
-    applyAppearance(makeInput({ sidebarSpacingPercent: 100 }));
-    expect(runCapturedUpdater().sidebarRow.touchMinHeight).toBe(44);
-    updateTheme.mockClear();
-    applyAppearance(makeInput({ sidebarSpacingPercent: 125 }));
-    expect(runCapturedUpdater().sidebarRow.touchMinHeight).toBe(55);
-    expect(runCapturedUpdater().sidebarRow.navMinHeight).toBe(60);
-  });
-
-  it("preserves normal sidebar geometry at 100%", () => {
-    applyAppearance(makeInput());
-    expect(runCapturedUpdater().sidebarRow).toEqual({
-      minHeight: 24 + SPACING[3],
-      controlHeight: 24,
-      lineHeight: 20,
-      tightHeight: 28,
-      touchMinHeight: 44,
-      touchTightHeight: 44,
-      titleLineHeight: 20,
-      metaLineHeight: 16,
-      navMinHeight: 52,
-    });
+  it("scales only the sidebar ramp with the sidebar slider, which the sidebar reads back", () => {
+    for (const percent of [0, 50, 100, 125]) {
+      updateTheme.mockClear();
+      applyAppearance(makeInput({ sidebarSpacingPercent: percent }));
+      const result = runCapturedUpdater();
+      expect(sidebarSpacingRatio(result)).toBeCloseTo(percent / 100);
+      expect(result.spacing).toEqual(SPACING);
+      expect(result.fontSize.base).toBe(14);
+    }
   });
 
   it("keeps the sidebar axis independent of the interface airiness", () => {
@@ -242,7 +177,6 @@ describe("applyAppearance", () => {
     const result = runCapturedUpdater();
     expect(result.spacing[4]).toBe(SPACING[4] * 0.5);
     expect(result.sidebarSpacing[4]).toBe(SPACING[4]);
-    expect(result.sidebarRow.minHeight).toBe(24 + SPACING[3]);
   });
 
   it("tightens controls and tight rows with interface airiness down to readable floors", () => {
@@ -254,16 +188,6 @@ describe("applyAppearance", () => {
     updateTheme.mockClear();
     applyAppearance(makeInput({ uiSpacingPercent: 0 }));
     expect(runCapturedUpdater().uiRow).toEqual({ tightHeight: 16, controlSm: 22, controlMd: 24 });
-  });
-
-  it("keeps large fonts readable at minimum sidebar density in every theme", () => {
-    applyAppearance(makeInput({ sidebarSpacingPercent: 0, uiBaseFontSize: 24 }));
-    for (let call = 0; call < ALL_THEME_KEYS.length; call++) {
-      const result = runCapturedUpdater(call);
-      expect(result.fontSize.base).toBe(24);
-      expect(result.sidebarRow.lineHeight).toBeCloseTo(28.8);
-      expect(result.sidebarRow.minHeight).toBeGreaterThanOrEqual(result.sidebarRow.lineHeight);
-    }
   });
 
   it("resolves an empty UI font family to the default stack", () => {

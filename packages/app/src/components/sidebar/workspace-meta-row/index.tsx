@@ -1,4 +1,4 @@
-import { sidebarMetrics } from "@/components/sidebar/sidebar-metrics";
+import { sidebarMetricsForTheme } from "@/components/sidebar/sidebar-metrics";
 
 import { PressHighlight as Pressable } from "@/components/ui/press-highlight";
 import { useCallback, useState, type ReactNode } from "react";
@@ -366,7 +366,7 @@ function pressableItemStyle({ pressed }: { pressed: boolean }) {
 }
 
 const styles = StyleSheet.create((theme) => {
-  const metrics = sidebarMetrics(theme.fontSize.base);
+  const metrics = sidebarMetricsForTheme(theme);
   return {
     row: {
       flexDirection: "row",

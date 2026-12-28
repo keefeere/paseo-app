@@ -1,4 +1,7 @@
-import { sidebarMetrics, SIDEBAR_CONTENT_END_INSET } from "@/components/sidebar/sidebar-metrics";
+import {
+  SIDEBAR_CONTENT_END_INSET,
+  sidebarMetricsForTheme,
+} from "@/components/sidebar/sidebar-metrics";
 import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, type PressableStateCallbackType } from "react-native";
@@ -80,7 +83,7 @@ export function SidebarShowMoreLink({
 }
 
 const styles = StyleSheet.create((theme) => {
-  const metrics = sidebarMetrics(theme.fontSize.base);
+  const metrics = sidebarMetricsForTheme(theme);
   return {
     // A workspace row's horizontal box, spacing and corner, so the link sits in the rows' rhythm.
     link: {

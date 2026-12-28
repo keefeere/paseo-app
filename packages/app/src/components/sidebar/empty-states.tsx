@@ -1,7 +1,7 @@
 import {
-  sidebarMetrics,
   SIDEBAR_CONTENT_END_INSET,
   SIDEBAR_ITEM_HIT_SLOP,
+  sidebarMetricsForTheme,
 } from "@/components/sidebar/sidebar-metrics";
 import { type ComponentType, useCallback } from "react";
 import FolderPlus from "lucide-react-native/icons/folder-plus";
@@ -130,7 +130,7 @@ export function SidebarProjectEmptyState({
 }
 
 const styles = StyleSheet.create((theme) => {
-  const metrics = sidebarMetrics(theme.fontSize.base);
+  const metrics = sidebarMetricsForTheme(theme);
   return {
     list: {
       minWidth: 0,
