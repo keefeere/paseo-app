@@ -6,6 +6,7 @@ import { AssistantForkMenu, type AssistantForkTarget } from "@/components/assist
 import { TurnMetricsButton } from "@/components/turn-metrics";
 import { CompactMessageAttachments } from "@/components/message-attachments";
 import { MarkdownRenderer } from "@/components/markdown/renderer";
+import { CodeBlockActionsScope, type CodeBlockActionsSource } from "@/plugins/code-block-actions";
 import {
   isRewindableMessage,
   RewindMenu,
@@ -736,6 +737,10 @@ export const LiveElapsed = memo(function LiveElapsed({
 });
 
 interface AssistantMessageProps {
+  agentId: string;
+  messageId: string;
+  /** The host's plugin code-block actions, null when it has none. */
+  codeBlockActions: CodeBlockActionsSource | null;
   renderFullContent?: boolean;
   occurrenceKey: string;
   message: string;
@@ -1002,6 +1007,9 @@ const expandableBadgeStylesheet = StyleSheet.create((theme) => ({
 }));
 
 export const AssistantMessage = memo(function AssistantMessage({
+  agentId,
+  messageId,
+  codeBlockActions,
   renderFullContent = false,
   occurrenceKey,
   message,
@@ -1020,6 +1028,9 @@ export const AssistantMessage = memo(function AssistantMessage({
   );
   const revealedText = useRevealedText(renderedMessage.text, phase);
   const revealedMessage = renderFullContent ? renderedMessage.text : revealedText;
+  const isFullyRevealed = revealedMessage.length === renderedMessage.text.length;
+  // A capped message hides its end, which may cut a code block, so none of its blocks is final.
+  const isCodeFinal = phase === "complete" && isFullyRevealed && !renderedMessage.capped;
   const fullMessageByteLength = useMemo(
     () => (renderedMessage.capped && phase === "complete" ? getUtf8ByteLength(message) : null),
     [message, phase, renderedMessage.capped],
@@ -1057,16 +1068,23 @@ export const AssistantMessage = memo(function AssistantMessage({
       style={assistantContainerStyle}
       onLayout={measureMessage}
     >
-      <MarkdownRenderer
-        text={revealedMessage}
-        agentCommands
-        streaming={phase !== "complete" || revealedMessage.length < renderedMessage.text.length}
-        client={client}
-        workspaceRoot={workspaceRoot}
-        serverId={serverId}
-        occurrenceKey={occurrenceKey}
-        itemTimestampMs={phase === "complete" ? timestamp : undefined}
-      />
+      <CodeBlockActionsScope
+        source={codeBlockActions}
+        agentId={agentId}
+        messageId={messageId}
+        phase={isCodeFinal ? "complete" : "streaming"}
+      >
+        <MarkdownRenderer
+          text={revealedMessage}
+          agentCommands
+          streaming={phase !== "complete" || !isFullyRevealed}
+          client={client}
+          workspaceRoot={workspaceRoot}
+          serverId={serverId}
+          occurrenceKey={occurrenceKey}
+          itemTimestampMs={phase === "complete" ? timestamp : undefined}
+        />
+      </CodeBlockActionsScope>
       {fullMessageByteLength !== null ? (
         <Text
           testID="assistant-message-capped-notice"

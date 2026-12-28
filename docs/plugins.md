@@ -1086,6 +1086,27 @@ Serialized `data` must be at most 64 KiB; the daemon rejects a larger append ins
 payload that cannot be rendered intact. The daemon advertises this RPC through
 `server_info.features.pluginTimelineItems`.
 
+## Contribute code-block actions
+
+`addCodeBlockActions` mounts plugin controls below code blocks in assistant messages
+([reference](../public-docs/reference/plugins.md#code-block-actions)). The Markdown renderer stays
+plugin-agnostic: it exposes a code-block accessory (`components/markdown/code-block-accessory.tsx`),
+and `plugins/code-block-actions` fills it for one message. The chat reads the host's contributions
+once and passes them to every assistant message, so rows never subscribe to the plugin registry.
+
+`blockIndex` must name the same block on every platform and across streaming. The web library
+numbers code blocks in document order (`codeBlockIndex`, stamped in the fork), native numbers them
+in `splitNativeBlocks`, and both count every code block, so a fence nested in a list keeps the
+numbering of the blocks after it even where it gets no actions. While a reply streams, each closed
+part starts after the code blocks of the parts before it. A closed `math` fence renders as math and
+does not count.
+
+Native has no code-block override, so a top-level fence in a language with actions leaves the
+library text the way a Mermaid diagram does (see
+[native selection](native-text-selection.md#diagrams-and-code-block-actions)). Fences nested in a
+list or quote stay in the text without actions: slicing them out would carry the container's
+markers into the code.
+
 ## Contribute client slash commands
 
 `addSlashCommand` registers an agent- or workspace-context command in the composer. The

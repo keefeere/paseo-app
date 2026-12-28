@@ -123,6 +123,17 @@ function normalizePluginText(text: import("@getpaseo/plugin/client").PluginText)
   return typeof text === "string" ? text.trim() : requirePluginText(text);
 }
 
+/** Lowercase, deduplicated fence languages, or null when the list is not non-empty strings. */
+function parseCodeBlockLanguages(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const languages = new Set<string>();
+  for (const language of value) {
+    if (typeof language !== "string" || !language.trim()) return null;
+    languages.add(language.trim().toLowerCase());
+  }
+  return [...languages];
+}
+
 function requireId(value: string, label: string): string {
   const id = value.trim();
   if (!CONTRIBUTION_ID.test(id)) throw new Error(`Invalid ${label}: ${value}`);
@@ -212,6 +223,7 @@ export function runPluginClientBundle(
     attachmentSources: [],
     themes: [],
     chatFooterItems: [],
+    codeBlockActions: [],
     timelineTransformers: [],
     timelineRenderers: [],
     notificationOpenHandlers: [],
@@ -237,6 +249,7 @@ export function runPluginClientBundle(
   const attachmentSourceIds = new Set<string>();
   const themeIds = new Set<string>();
   const chatFooterItemIds = new Set<string>();
+  const codeBlockActionIds = new Set<string>();
   const timelineTransformerIds = new Set<string>();
   const timelineRendererIds = new Set<string>();
   const removals = new Set<PluginCleanup>();
@@ -908,6 +921,21 @@ export function runPluginClientBundle(
         () => chatFooterItemIds.delete(normalizedId),
       );
     },
+    addCodeBlockActions(contribution) {
+      const normalizedId = requireId(contribution.id, "code block actions id");
+      if (codeBlockActionIds.has(normalizedId))
+        throw new Error(`Duplicate code block actions: ${normalizedId}`);
+      const languages = parseCodeBlockLanguages(contribution.languages);
+      if (!languages) throw new Error(`Code block actions ${normalizedId} need languages`);
+      if (!isComponentType(contribution.Component))
+        throw new Error(`Code block actions ${normalizedId} is not a component`);
+      codeBlockActionIds.add(normalizedId);
+      return register(
+        collector.codeBlockActions,
+        { id: normalizedId, languages, Component: contribution.Component },
+        () => codeBlockActionIds.delete(normalizedId),
+      );
+    },
     addTimelineTransformer(contribution: PluginTimelineTransformerContribution) {
       const normalizedId = requireId(contribution.id, "timeline transformer id");
       if (timelineTransformerIds.has(normalizedId)) {
@@ -1063,6 +1091,7 @@ export function runPluginClientBundle(
     attachmentSources: collector.attachmentSources,
     themes: collector.themes,
     chatFooterItems: collector.chatFooterItems,
+    codeBlockActions: collector.codeBlockActions,
     timelineTransformers: collector.timelineTransformers,
     timelineRenderers: collector.timelineRenderers,
     notificationOpenHandlers: collector.notificationOpenHandlers,

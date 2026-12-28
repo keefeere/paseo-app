@@ -31,6 +31,8 @@ import type { Theme } from "@/styles/theme";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { useOpenLinkMenu } from "./link-menu";
 import { MermaidFence } from "./fence/mermaid";
+import { CodeBlockAccessorySlot } from "./code-block-accessory";
+import { codeBlockLanguage } from "./code-blocks";
 import { isRecognizedLink, markdownLinkSource } from "./source";
 import { PENDING_MARKDOWN_LINK } from "./streaming";
 import { MarkdownStreamingContext } from "./streaming-context";
@@ -45,9 +47,18 @@ const codeStyle = (theme: Theme) => ({
   },
   textStyle: { backgroundColor: theme.colors.surface2, padding: 12, borderRadius: 8 },
 });
-function WebCodeBlock({ code, language }: CodeBlockRendererProps) {
-  if (language?.toLowerCase() === "mermaid") return <MermaidFence code={code} />;
-  return <ThemedCodeBlock code={code} language={language} uniProps={codeStyle} />;
+function WebCodeBlock({ code, language, index }: CodeBlockRendererProps) {
+  const fenceLanguage = codeBlockLanguage(language);
+  return (
+    <>
+      {fenceLanguage === "mermaid" ? (
+        <MermaidFence code={code} />
+      ) : (
+        <ThemedCodeBlock code={code} language={language} uniProps={codeStyle} />
+      )}
+      <CodeBlockAccessorySlot partIndex={index} code={code} language={fenceLanguage} />
+    </>
+  );
 }
 
 // The library styles links inline, so a stylesheet :hover rule cannot underline them.

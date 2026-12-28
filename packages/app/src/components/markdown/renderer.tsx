@@ -1,5 +1,15 @@
-import { useEffect, memo, useId, useMemo, useRef, useState, type ComponentProps } from "react";
+import {
+  useContext,
+  useEffect,
+  memo,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
 import { useTranslation } from "react-i18next";
+import { View } from "react-native";
 import { EnrichedMarkdownText, type LinkPressEvent } from "react-native-enriched-markdown";
 import { withUnistyles } from "react-native-unistyles";
 import {
@@ -42,7 +52,14 @@ import {
 } from "./images";
 import { useMarkdownOccurrenceContext } from "./occurrence-context";
 
-import { MermaidFence, splitMermaidFences } from "./fence/mermaid";
+import { MermaidFence } from "./fence/mermaid";
+import {
+  CodeBlockAccessoryContext,
+  CodeBlockAccessorySlot,
+  CodeBlockOffsetContext,
+  useCodeBlockAccessoryLanguages,
+} from "./code-block-accessory";
+import { countRenderedCodeBlocks, splitNativeBlocks, type NativeBlock } from "./code-blocks";
 
 export type { MarkdownDestinations };
 export type MarkdownSoftBreaks = "break" | "join";
@@ -155,18 +172,28 @@ export const MarkdownRenderer = memo(function MarkdownRenderer(props: MarkdownRe
   // children shape in every render: the parts, then the tail slot. Sealed head parts keep their
   // text, so they do not render again. A part is keyed by where it starts in the message, which
   // never changes while it streams.
+  // Code-block accessories number blocks across the whole message, so a part's blocks start after
+  // those of the sealed parts before it. Sealed parts keep their text, so their counts are cached.
+  const countsCodeBlocks = useContext(CodeBlockAccessoryContext) !== null && head.length > 0;
+  const [codeBlockCounts] = useState(() => new Map<string, number>());
   let partStart = 0;
+  let codeBlockOffset = 0;
   return (
     <MarkdownBlockStack>
       {parts.map((part) => {
         const start = partStart;
+        const offset = codeBlockOffset;
         partStart += part.text.length;
+        if (countsCodeBlocks) {
+          codeBlockOffset += cachedCodeBlockCount(codeBlockCounts, part.text);
+        }
         return (
           <Part
             key={start}
             {...props}
             text={part.text}
             streaming={part.streaming}
+            codeBlockOffset={offset}
             imageOccurrence={imageOccurrence}
             ephemeralOccurrence={isEphemeral}
           />
@@ -179,6 +206,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer(props: MarkdownRe
           text={stableTail}
           streaming
           preStabilized
+          codeBlockOffset={codeBlockOffset}
           imageOccurrence={imageOccurrence}
           ephemeralOccurrence={isEphemeral}
         />
@@ -187,8 +215,19 @@ export const MarkdownRenderer = memo(function MarkdownRenderer(props: MarkdownRe
   );
 });
 
+function cachedCodeBlockCount(counts: Map<string, number>, text: string): number {
+  let count = counts.get(text);
+  if (count === undefined) {
+    count = countRenderedCodeBlocks(text);
+    counts.set(text, count);
+  }
+  return count;
+}
+
 interface MarkdownPartProps extends MarkdownRendererProps {
   preStabilized?: boolean;
+  /** Code blocks rendered by the message's earlier parts. */
+  codeBlockOffset?: number;
   /** Identity of the message's image acquisitions, shared by its parts. */
   imageOccurrence: string;
   ephemeralOccurrence?: boolean;
@@ -257,6 +296,7 @@ const MarkdownPart = memo(function MarkdownPart({
   selectable = true,
   streaming = false,
   preStabilized = false,
+  codeBlockOffset = 0,
   agentCommands: _agentCommands,
   destinations = "host",
   forgeShorthand = true,
@@ -343,40 +383,56 @@ const MarkdownPart = memo(function MarkdownPart({
   });
   const closeImage = useStableEvent(() => setImage(null));
   const isCompactLayout = useIsCompactFormFactor();
-  const segments = useMemo(
+  const accessoryLanguages = useCodeBlockAccessoryLanguages();
+  const segments = useMemo<NativeBlock[]>(
     () =>
-      isWeb ? [{ kind: "markdown", id: "0", source: markdown }] : splitMermaidFences(markdown),
-    [markdown],
+      isWeb
+        ? [{ kind: "markdown", id: "0", source: markdown }]
+        : splitNativeBlocks(markdown, accessoryLanguages),
+    [accessoryLanguages, markdown],
   );
+  const textProps = {
+    uniProps: pickMarkdownStyle({ compact, muted, isCompactLayout }),
+    flavor: "github",
+    selectable,
+    md4cFlags: softBreaks === "join" ? JOINED_SOFT_BREAKS_MD4C_FLAGS : MD4C_FLAGS,
+    linkRecognition,
+    enableTaskListItemToggle: false,
+    enableLinkPreview: false,
+    enableBlockContextMenu: false,
+    // JS reveal owns pacing; native fade animation is a separate experiment.
+    streamingAnimation: false,
+    onLinkPress: pressLink,
+    onImagePress: pressImage,
+    renderers: isWeb ? WEB_RENDERERS : undefined,
+  } as const;
   return (
     <MarkdownStreamingContext.Provider value={streaming}>
-      <LinkMenu describeLink={describeLink}>
-        <MarkdownBlockStack imageSources={imageSources}>
-          {segments.map((segment) =>
-            segment.kind === "mermaid" ? (
-              <MermaidFence key={`${segment.kind}:${segment.id}`} code={segment.source} />
-            ) : (
-              <MarkdownText
-                key={`${segment.kind}:${segment.id}`}
-                markdown={segment.source}
-                uniProps={pickMarkdownStyle({ compact, muted, isCompactLayout })}
-                flavor="github"
-                selectable={selectable}
-                md4cFlags={softBreaks === "join" ? JOINED_SOFT_BREAKS_MD4C_FLAGS : MD4C_FLAGS}
-                linkRecognition={linkRecognition}
-                enableTaskListItemToggle={false}
-                enableLinkPreview={false}
-                enableBlockContextMenu={false}
-                // JS reveal owns pacing; native fade animation is a separate experiment.
-                streamingAnimation={false}
-                onLinkPress={pressLink}
-                onImagePress={pressImage}
-                renderers={isWeb ? WEB_RENDERERS : undefined}
-              />
-            ),
-          )}
-        </MarkdownBlockStack>
-      </LinkMenu>
+      <CodeBlockOffsetContext.Provider value={codeBlockOffset}>
+        <LinkMenu describeLink={describeLink}>
+          <MarkdownBlockStack imageSources={imageSources}>
+            {segments.map((segment) => {
+              const key = `${segment.kind}:${segment.id}`;
+              if (segment.kind === "mermaid") {
+                return <MermaidFence key={key} code={segment.source} />;
+              }
+              if (segment.kind === "markdown") {
+                return <MarkdownText key={key} markdown={segment.source} {...textProps} />;
+              }
+              return (
+                <View key={key}>
+                  <MarkdownText markdown={segment.source} {...textProps} />
+                  <CodeBlockAccessorySlot
+                    partIndex={segment.index}
+                    code={segment.code}
+                    language={segment.language}
+                  />
+                </View>
+              );
+            })}
+          </MarkdownBlockStack>
+        </LinkMenu>
+      </CodeBlockOffsetContext.Provider>
       {image ? <AttachmentLightbox source={image} onClose={closeImage} /> : null}
     </MarkdownStreamingContext.Provider>
   );

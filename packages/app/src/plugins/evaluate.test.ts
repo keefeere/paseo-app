@@ -125,6 +125,7 @@ describe("evaluatePluginClientBundle", () => {
           plugin.addAttachmentSource({ id: "issues", title: "Issues", icon: "Blocks", pickerTitle: "Attach issue", searchPlaceholder: "Search", search: { name: "issues.search", input: {}, output: {} } }),
           plugin.addTheme({ id: "night", name: "Night", appearance: "dark", colors: { background: "#000", foreground: "#fff", raised: "#111", control: "#222", border: "#333", mutedForeground: "#aaa", ring: "#555" } }),
           plugin.addChatFooterItem({ id: "footer", Component }),
+          plugin.addCodeBlockActions({ id: "run", languages: ["bash"], Component }),
           plugin.addTimelineTransformer({ id: "transformer", query: { itemType: "tool_call" }, transform() { return { items: [] }; } }),
           plugin.addTimelineRenderer({ kind: "card", version: 1, schema, Component }),
           plugin.onNotificationOpen(function handleOpen() {}),
@@ -161,6 +162,7 @@ describe("evaluatePluginClientBundle", () => {
         plugin.attachmentSources,
         plugin.themes,
         plugin.chatFooterItems,
+        plugin.codeBlockActions,
         plugin.timelineTransformers,
         plugin.timelineRenderers,
         plugin.notificationOpenHandlers,
@@ -186,6 +188,7 @@ describe("evaluatePluginClientBundle", () => {
         plugin.attachmentSources,
         plugin.themes,
         plugin.chatFooterItems,
+        plugin.codeBlockActions,
         plugin.timelineTransformers,
         plugin.timelineRenderers,
         plugin.notificationOpenHandlers,
@@ -1613,5 +1616,48 @@ describe("actions and keybindings", () => {
         `),
       ),
     ).toThrow("Duplicate chat footer item: dup");
+  });
+
+  it("normalizes code-block action languages and validates the contribution", () => {
+    const plugin = evaluatePluginClientBundle(
+      "runner",
+      bundle(`
+        const React = require("react");
+        const Run = React.memo(function Run() { return null; });
+        plugin.addCodeBlockActions({
+          id: " run ",
+          languages: [" Bash", "sh", "BASH"],
+          Component: Run,
+        });
+      `),
+    );
+    expect(plugin.codeBlockActions.map(({ id, languages }) => ({ id, languages }))).toEqual([
+      { id: "run", languages: ["bash", "sh"] },
+    ]);
+
+    const invalid: Array<[string, string]> = [
+      [
+        `plugin.addCodeBlockActions({ id: "run", languages: [], Component: Run })`,
+        "need languages",
+      ],
+      [
+        `plugin.addCodeBlockActions({ id: "run", languages: ["bash", " "], Component: Run })`,
+        "need languages",
+      ],
+      [
+        `plugin.addCodeBlockActions({ id: "run", languages: ["bash"], Component: 1 })`,
+        "not a component",
+      ],
+      [
+        `plugin.addCodeBlockActions({ id: "run", languages: ["bash"], Component: Run });
+         plugin.addCodeBlockActions({ id: "run", languages: ["sh"], Component: Run });`,
+        "Duplicate code block actions: run",
+      ],
+    ];
+    for (const [source, message] of invalid) {
+      expect(() =>
+        evaluatePluginClientBundle("runner", bundle(`function Run() { return null; } ${source}`)),
+      ).toThrow(message);
+    }
   });
 });

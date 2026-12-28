@@ -678,22 +678,22 @@ it("keeps explicit and inline-code links distinct when their URL strings match",
 });
 
 it("extracts only Mermaid fences for the native diagram host", async () => {
-  const { splitMermaidFences } = await import("./fence/mermaid/segments");
+  const { splitNativeBlocks } = await import("./code-blocks");
   const source =
     "First.\n\n```ts\nconst n = 1;\n```\n\n```mermaid\ngraph TD\nA-->B\n```\n\n> Last.";
-  expect(splitMermaidFences(source)).toEqual([
+  expect(splitNativeBlocks(source)).toEqual([
     { kind: "markdown", id: "0", source: "First.\n\n```ts\nconst n = 1;\n```\n\n" },
     { kind: "mermaid", id: "1", source: "graph TD\nA-->B" },
     { kind: "markdown", id: "2", source: "\n\n> Last." },
   ]);
-  expect(splitMermaidFences("```md\n```mermaid\n```")).toEqual([
+  expect(splitNativeBlocks("```md\n```mermaid\n```")).toEqual([
     { kind: "markdown", id: "0", source: "```md\n```mermaid\n```" },
   ]);
 });
 
 it("keeps reference links available across native Mermaid boundaries", async () => {
-  const { splitMermaidFences } = await import("./fence/mermaid/segments");
-  const parts = splitMermaidFences(
+  const { splitNativeBlocks } = await import("./code-blocks");
+  const parts = splitNativeBlocks(
     "[Before][file]\n\n```mermaid\ngraph TD\nA-->B\n```\n\n[After][file]\n\n[file]: src/file.ts",
   );
   for (const part of parts.filter((candidate) => candidate.kind === "markdown"))
@@ -701,25 +701,25 @@ it("keeps reference links available across native Mermaid boundaries", async () 
 });
 
 it("recognizes mixed-case Mermaid fence info and incomplete streaming fences", async () => {
-  const { splitMermaidFences } = await import("./fence/mermaid/segments");
-  expect(splitMermaidFences("```Mermaid title\ngraph TD\nA-->B")).toEqual([
+  const { splitNativeBlocks } = await import("./code-blocks");
+  expect(splitNativeBlocks("```Mermaid title\ngraph TD\nA-->B")).toEqual([
     { kind: "mermaid", id: "0", source: "graph TD\nA-->B" },
   ]);
 });
 
 it("carries reference definitions nested in quotes across a diagram", async () => {
-  const { splitMermaidFences } = await import("./fence/mermaid/segments");
-  const parts = splitMermaidFences(
+  const { splitNativeBlocks } = await import("./code-blocks");
+  const parts = splitNativeBlocks(
     "[open][file]\n\n```mermaid\ngraph TD\nA-->B\n```\n\n> [file]: src/file.ts",
   );
   expect(parts[0].source).toContain("[file]: <src/file.ts>");
 });
 
 it("keeps diagram identity when an earlier workspace image resolves", async () => {
-  const { splitMermaidFences } = await import("./fence/mermaid/segments");
+  const { splitNativeBlocks } = await import("./code-blocks");
   const source = "![image](a.png)\n\n```mermaid\ngraph TD\nA-->B\n```";
-  const before = splitMermaidFences(source).find((part) => part.kind === "mermaid");
-  const after = splitMermaidFences(
+  const before = splitNativeBlocks(source).find((part) => part.kind === "mermaid");
+  const after = splitNativeBlocks(
     source.replace("a.png", "file:///long/cache/path/image.png"),
   ).find((part) => part.kind === "mermaid");
   expect(before).toHaveProperty("id");
@@ -1387,14 +1387,14 @@ it("retries transient image decoding failures instead of caching an unavailable 
 });
 
 it("keeps the document's first reference definition across every native Mermaid segment", async () => {
-  const { splitMermaidFences } = await import("./fence/mermaid/segments");
+  const { splitNativeBlocks } = await import("./code-blocks");
   const before = '[first]: /repo/first.ts "Original"\n\n';
   const after = '\n\n[open][first]\n\n[first]: /repo/second.ts "Later"';
   const source = `${before}\`\`\`mermaid\ngraph TD\nA-->B\n\`\`\`${after}`;
   const firstDefinition = (markdown: string) =>
     fromMarkdown(markdown).children.find((node) => node.type === "definition");
   const canonical = firstDefinition(source);
-  const segments = splitMermaidFences(source);
+  const segments = splitNativeBlocks(source);
   for (const segment of segments.filter((candidate) => candidate.kind === "markdown")) {
     expect(firstDefinition(segment.source)).toMatchObject({
       identifier: canonical?.identifier,
