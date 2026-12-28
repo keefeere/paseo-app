@@ -187,7 +187,18 @@ export const ja: TranslationResources = {
         all: "すべて",
         workspaces: "ワークスペース",
         archived: "アーカイブ済み",
+        messages: "メッセージ",
         actions: "アクション",
+      },
+      messages: {
+        title: "メッセージ",
+        placeholder: "チャットのメッセージを検索...",
+        searching: "メッセージを検索中…",
+        typeToSearch:
+          "チャットのメッセージを検索するには2文字以上入力してください。完全一致は語句を引用符で囲みます。",
+        updateHost: "チャットのメッセージを検索するにはホストを更新してください。",
+        fromUser: "あなた",
+        fromAgent: "エージェント",
       },
       newAgent: "新しいエージェント",
       searchFiles: "ファイルを検索",

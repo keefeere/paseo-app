@@ -135,6 +135,23 @@ export interface CommandCenterContributionResult {
   run?: () => void | Promise<void>;
 }
 
+/** A chat message a host's transcript search found. Opening it reveals the message in its chat. */
+export interface CommandCenterMessageResult {
+  kind: "message";
+  id: string;
+  serverId: string;
+  agentId: string;
+  /** The chat's title. */
+  title: string;
+  /** The message text around the first match. */
+  snippet: string;
+  role: "user" | "assistant";
+  /** The spellings the host matched, marked in the snippet. */
+  terms: readonly string[];
+  activityAt: Date;
+  run(): void;
+}
+
 /** A row that shows more of the archive. Selecting it changes the list and keeps it open. */
 export interface CommandCenterShowAllResult {
   kind: "show-all";
@@ -150,6 +167,7 @@ export type CommandCenterResult =
   | CommandCenterWorkspaceResult
   | CommandCenterFileResult
   | CommandCenterArchivedAgentResult
+  | CommandCenterMessageResult
   | CommandCenterContributionResult
   | CommandCenterShowAllResult;
 
@@ -301,7 +319,7 @@ function contributionSearchFields(
 /** How many lines of text the row draws, which decides its height. */
 function resultLineCount(result: CommandCenterResult): 1 | 2 | 3 {
   if (result.kind === "workspace") return result.matchedAgent ? 3 : 2;
-  if (result.kind === "archived-agent") return 2;
+  if (result.kind === "archived-agent" || result.kind === "message") return 2;
   if (result.kind === "file" || result.kind === "show-all") return 1;
   const presentation = result.contribution.presentation;
   return presentation.kind === "action" && presentation.subtitle ? 2 : 1;

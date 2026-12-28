@@ -19,7 +19,9 @@ import { hasActiveOverlay } from "@/keyboard";
 import { isImeComposingKeyboardEvent } from "@/utils/keyboard-ime";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { planTimelinePromptJump } from "@/timeline/timeline-sync-plan";
+import { consumeChatSearchJump, useChatSearchJump } from "@/message-search/jump";
 import { ChatFindModel, type ChatFindFailure } from "./model";
+import { findMessageMatches } from "./ranges.web";
 import { createFindViewport } from "./viewport.web";
 import type { ChatFindProps, ChatFindExpansionProps } from "./types";
 
@@ -95,6 +97,33 @@ export function ChatFind({
     [agentId, serverId, highlightName],
   );
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
+  const termsHighlightName = `${highlightName}-terms`;
+  // A message search result opens find on its first matched spelling, at its message, and
+  // marks every term the host matched there: a words search can match several spellings.
+  const jump = useChatSearchJump(serverId, agentId);
+  const [jumpTerms, setJumpTerms] = useState<{ query: string; terms: readonly string[] } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!jump || !active) return;
+    consumeChatSearchJump(jump);
+    const query = jump.terms[0]!;
+    setJumpTerms({ query, terms: jump.terms });
+    model.openAt(query, jump.seq);
+  }, [active, jump, model]);
+  const markedTerms = state.open && jumpTerms?.query === state.query ? jumpTerms.terms : null;
+  const markedMessageId = state.phase === "ready" ? state.selectedItemId : null;
+  useEffect(() => {
+    if (!markedTerms || !markedMessageId) return;
+    const ranges = markedTerms.flatMap((term) =>
+      findMessageMatches(root.current, markedMessageId, term),
+    );
+    if (ranges.length === 0) return;
+    CSS.highlights.set(termsHighlightName, new Highlight(...ranges));
+    return () => {
+      CSS.highlights.delete(termsHighlightName);
+    };
+  }, [markedMessageId, markedTerms, termsHighlightName]);
   useEffect(() => {
     model.updateHistory(epoch, items, rewindSeq);
   }, [model, epoch, items, rewindSeq]);
@@ -131,7 +160,7 @@ export function ChatFind({
       : t("paneFind.noMatches");
   return (
     <div ref={root} tabIndex={-1} style={ROOT_STYLE}>
-      <style>{`::highlight(${highlightName}) { background-color: ${styles.highlight.backgroundColor}; color: ${styles.highlight.color}; }`}</style>
+      <style>{`::highlight(${termsHighlightName}) { background-color: ${styles.termHighlight.backgroundColor}; } ::highlight(${highlightName}) { background-color: ${styles.highlight.backgroundColor}; color: ${styles.highlight.color}; }`}</style>
       <SelectedMessage.Provider value={state.selectedItemId}>{children}</SelectedMessage.Provider>
       {state.open && (
         <View style={styles.overlay} dataSet={WIDGET_DATASET}>
@@ -174,4 +203,5 @@ const styles = StyleSheet.create((theme) => ({
   },
   errorText: { color: theme.colors.foreground, fontSize: theme.fontSize.sm, flex: 1 },
   highlight: { backgroundColor: theme.colors.statusWarning, color: theme.colors.surface0 },
+  termHighlight: { backgroundColor: theme.colors.statusWarningTint },
 }));

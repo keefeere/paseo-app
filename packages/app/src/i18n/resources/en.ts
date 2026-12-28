@@ -184,7 +184,18 @@ export const en = {
         all: "All",
         workspaces: "Workspaces",
         archived: "Archived",
+        messages: "Messages",
         actions: "Actions",
+      },
+      messages: {
+        title: "Messages",
+        placeholder: "Search chat messages...",
+        searching: "Searching messages…",
+        typeToSearch:
+          "Type at least 2 characters to search chat messages. Quote a phrase to match it exactly.",
+        updateHost: "Update your host to search chat messages.",
+        fromUser: "You",
+        fromAgent: "Agent",
       },
       newAgent: "New agent",
       searchFiles: "Search files",

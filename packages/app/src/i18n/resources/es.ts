@@ -187,7 +187,18 @@ export const es: TranslationResources = {
         all: "Todo",
         workspaces: "Espacios de trabajo",
         archived: "Archivados",
+        messages: "Mensajes",
         actions: "Acciones",
+      },
+      messages: {
+        title: "Mensajes",
+        placeholder: "Buscar mensajes de chat...",
+        searching: "Buscando mensajes…",
+        typeToSearch:
+          "Escribe al menos 2 caracteres para buscar mensajes de chat. Pon una frase entre comillas para buscarla exacta.",
+        updateHost: "Actualiza el host para buscar mensajes de chat.",
+        fromUser: "Tú",
+        fromAgent: "Agente",
       },
       newAgent: "Nuevo agente",
       searchFiles: "Buscar archivos",

@@ -7,6 +7,7 @@ import {
   PINNED_SECTION_BAND,
   REMOTE_SECTION_BAND,
   type CommandCenterFileResult,
+  type CommandCenterMessageResult,
   type CommandCenterResult,
   type CommandCenterResultSection,
   type CommandCenterShowAllResult,
@@ -35,6 +36,7 @@ export interface CommandCenterSectionTitles {
   moreArchivedWorkspaces: string;
   recentlyArchived: string;
   files: string;
+  messages: string;
 }
 
 export interface CommandCenterSectionsInput {
@@ -75,6 +77,8 @@ export interface CommandCenterSectionsInput {
   currentWorkspaceId: string | null;
   contributions: readonly CommandCenterContribution[];
   files: readonly CommandCenterFileResult[];
+  /** Chat messages the hosts found, in the order they landed. Messages lists only them. */
+  messages: readonly CommandCenterMessageResult[];
   titles: CommandCenterSectionTitles;
 }
 
@@ -212,6 +216,17 @@ function filesSection(
   };
 }
 
+function messagesSection(input: CommandCenterSectionsInput): CommandCenterResultSection {
+  // The hosts rank their own hits, so the rows keep the order they landed in.
+  return {
+    id: "messages",
+    band: REMOTE_SECTION_BAND,
+    rank: 0,
+    title: input.messages.length > 0 ? input.titles.messages : undefined,
+    results: input.messages,
+  };
+}
+
 function present(section: CommandCenterResultSection | null): CommandCenterResultSection[] {
   return section ? [section] : [];
 }
@@ -263,6 +278,8 @@ export function buildCommandCenterSections(
     }
     case "archived":
       return archivedSections(input);
+    case "messages":
+      return [messagesSection(input)];
     case "actions":
       return buildContributionSections(input.contributions, input.query, {
         includeQueryOnly: true,

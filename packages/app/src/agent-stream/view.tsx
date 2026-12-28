@@ -803,25 +803,29 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
       (layoutItem: StreamLayoutItem, item: Extract<StreamItem, { kind: "user_message" }>) => {
         const canRewindPrompt = isPromptInActiveSegment(item.timelineCursor, activeSegmentStartSeq);
         return (
-          <UserMessage
-            itemId={item.id}
-            serverId={resolvedServerId}
-            agentId={agentId}
-            messageId={item.messageId}
-            message={item.text}
-            sender={item.sender}
-            images={item.images}
-            attachments={item.attachments}
-            timestamp={item.timestamp.getTime()}
-            capabilities={canRewindPrompt ? context.capabilities : undefined}
-            client={client}
-            isFirstInGroup={layoutItem.isFirstInUserGroup}
-            isLastInGroup={layoutItem.isLastInUserGroup}
-            isPending={
-              item.clientMessageId !== undefined &&
-              pendingClientMessageIds.has(item.clientMessageId)
-            }
-          />
+          <ChatFindExpansion messageId={getStreamItemMessageId(item)}>
+            {() => (
+              <UserMessage
+                itemId={item.id}
+                serverId={resolvedServerId}
+                agentId={agentId}
+                messageId={item.messageId}
+                message={item.text}
+                sender={item.sender}
+                images={item.images}
+                attachments={item.attachments}
+                timestamp={item.timestamp.getTime()}
+                capabilities={canRewindPrompt ? context.capabilities : undefined}
+                client={client}
+                isFirstInGroup={layoutItem.isFirstInUserGroup}
+                isLastInGroup={layoutItem.isLastInUserGroup}
+                isPending={
+                  item.clientMessageId !== undefined &&
+                  pendingClientMessageIds.has(item.clientMessageId)
+                }
+              />
+            )}
+          </ChatFindExpansion>
         );
       },
       [

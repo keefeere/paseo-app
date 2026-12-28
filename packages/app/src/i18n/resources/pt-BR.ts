@@ -187,7 +187,18 @@ export const ptBR: TranslationResources = {
         all: "Tudo",
         workspaces: "Espaços de trabalho",
         archived: "Arquivados",
+        messages: "Mensagens",
         actions: "Ações",
+      },
+      messages: {
+        title: "Mensagens",
+        placeholder: "Buscar mensagens do chat...",
+        searching: "Buscando mensagens…",
+        typeToSearch:
+          "Digite pelo menos 2 caracteres para buscar mensagens do chat. Coloque uma frase entre aspas para buscá-la exata.",
+        updateHost: "Atualize o host para buscar mensagens do chat.",
+        fromUser: "Você",
+        fromAgent: "Agente",
       },
       newAgent: "Novo agente",
       searchFiles: "Pesquisar arquivos",

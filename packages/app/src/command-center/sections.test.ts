@@ -4,6 +4,7 @@ import type { CommandCenterContribution, CommandCenterSublist } from "./contribu
 import type {
   CommandCenterArchivedAgentResult,
   CommandCenterFileResult,
+  CommandCenterMessageResult,
   CommandCenterResult,
   CommandCenterShowAllResult,
   CommandCenterWorkspaceResult,
@@ -104,6 +105,7 @@ const TITLES = {
   moreArchivedWorkspaces: "More archived workspaces",
   recentlyArchived: "Recently archived",
   files: "Files",
+  messages: "Messages",
 };
 
 function showAllRow(id: string, title: string): CommandCenterShowAllResult {
@@ -142,6 +144,7 @@ function listed(
     archivedAgentsExpanded?: boolean;
     /** Workspace IDs this device visited on `server`, most recent first. */
     visitedIds?: readonly string[];
+    messages?: readonly CommandCenterMessageResult[];
   } = {},
 ) {
   const sections = buildCommandCenterSections({
@@ -161,6 +164,7 @@ function listed(
       ? [...contributions, ...options.extraContributions]
       : contributions,
     files: [file],
+    messages: options.messages ?? [],
     titles: TITLES,
   });
   return projectCommandCenterRows(sections, metrics).rows.map((row) =>
@@ -453,6 +457,7 @@ describe("command center archived previews", () => {
         currentWorkspaceId: "workspace:server:current",
         contributions,
         files: [],
+        messages: [],
         titles: TITLES,
       }),
       metrics,
@@ -616,6 +621,7 @@ describe("command center archived tab", () => {
         currentWorkspaceId: "workspace:server:current",
         contributions: [],
         files: [],
+        messages: [],
         titles: TITLES,
       }),
       metrics,
@@ -624,5 +630,33 @@ describe("command center archived tab", () => {
     const workspaceRow = projected.rows.find((row) => row.key === "workspace:server:export");
     expect(agentRow?.height).toBe(metrics.twoLineRow);
     expect(workspaceRow?.height).toBe(metrics.twoLineRow);
+  });
+});
+
+describe("Messages tab", () => {
+  function messageRow(id: string): CommandCenterMessageResult {
+    return {
+      kind: "message",
+      id,
+      serverId: "server",
+      agentId: `agent-${id}`,
+      title: "Billing chat",
+      snippet: "the invoice total",
+      role: "assistant",
+      terms: ["invoice"],
+      activityAt: new Date(0),
+      run: () => undefined,
+    };
+  }
+
+  it("lists only the messages the hosts found, in the order they landed", () => {
+    const rows = listed("messages", "invoice", {
+      messages: [messageRow("message:b"), messageRow("message:a")],
+    });
+    expect(rows).toEqual(["# Messages", "message:b", "message:a"]);
+  });
+
+  it("lists nothing, not even a title, before a host found a message", () => {
+    expect(listed("messages", "invoice")).toEqual([]);
   });
 });

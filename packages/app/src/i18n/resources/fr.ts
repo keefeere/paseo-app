@@ -187,7 +187,18 @@ export const fr: TranslationResources = {
         all: "Tout",
         workspaces: "Espaces de travail",
         archived: "Archivés",
+        messages: "Messages",
         actions: "Actions",
+      },
+      messages: {
+        title: "Messages",
+        placeholder: "Rechercher dans les messages...",
+        searching: "Recherche dans les messages…",
+        typeToSearch:
+          "Saisissez au moins 2 caractères pour rechercher dans les messages. Mettez une phrase entre guillemets pour la trouver telle quelle.",
+        updateHost: "Mettez à jour l’hôte pour rechercher dans les messages.",
+        fromUser: "Vous",
+        fromAgent: "Agent",
       },
       newAgent: "Nouvel agent",
       searchFiles: "Rechercher des fichiers",

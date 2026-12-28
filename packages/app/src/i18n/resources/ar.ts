@@ -186,7 +186,18 @@ export const ar: TranslationResources = {
         all: "الكل",
         workspaces: "مساحات العمل",
         archived: "المؤرشفة",
+        messages: "الرسائل",
         actions: "الإجراءات",
+      },
+      messages: {
+        title: "الرسائل",
+        placeholder: "ابحث في رسائل المحادثات...",
+        searching: "جارٍ البحث في الرسائل…",
+        typeToSearch:
+          "اكتب حرفين على الأقل للبحث في رسائل المحادثات. ضع العبارة بين علامتي اقتباس لمطابقتها حرفيًا.",
+        updateHost: "حدّث المضيف للبحث في رسائل المحادثات.",
+        fromUser: "أنت",
+        fromAgent: "الوكيل",
       },
       newAgent: "وكيل جديد",
       searchFiles: "البحث في الملفات",

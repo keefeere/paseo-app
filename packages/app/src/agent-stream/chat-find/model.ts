@@ -86,6 +86,8 @@ export class ChatFindModel {
   private inMessage = { occurrence: 0, count: 0 };
   private abort = new AbortController();
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** The message a search opened by `openAt` starts at, until that search navigates. */
+  private startSeq: number | undefined;
   constructor(private operations: ChatFindOperations) {}
   readonly getSnapshot = () => this.state;
   readonly subscribe = (listener: () => void) => {
@@ -109,12 +111,19 @@ export class ChatFindModel {
     this.publish({ open: true });
     if (this.state.query) this.setQuery(this.state.query);
   };
+  /** Opens on `query` and starts at the hit at timeline position `seq`, as a message search result asks. */
+  readonly openAt = (query: string, seq: number) => {
+    this.publish({ open: true });
+    this.setQuery(query);
+    this.startSeq = seq;
+  };
   readonly close = () => {
     this.cancel();
     this.publish({ open: false, phase: "idle", selectedItemId: null, count: 0, failure: null });
   };
   readonly setQuery = (query: string) => {
     this.cancel();
+    this.startSeq = undefined;
     this.locations = [];
     this.resultEpoch = null;
     this.searchedRewindSeq = undefined;
@@ -169,10 +178,20 @@ export class ChatFindModel {
         );
         cursor = result.nextCursor ?? undefined;
       } while (cursor !== undefined);
-      await this.navigate(0, 1, signal);
+      await this.navigate(this.startIndex(), 1, signal);
     } catch (error) {
       this.fail(error, signal);
     }
+  }
+  /** The first hit to show: the one `openAt` named, or the first hit after it, else the first. */
+  private startIndex(): number {
+    const seq = this.startSeq;
+    this.startSeq = undefined;
+    if (seq === undefined) return 0;
+    const exact = this.locations.findIndex((location) => location.seq === seq);
+    if (exact !== -1) return exact;
+    const after = this.locations.findIndex((location) => location.seq > seq);
+    return after === -1 ? 0 : after;
   }
   /** `rewindSeq` is the sequence number of the latest rewind applied to this history. */
   updateHistory(epoch: string | null, items: StreamItem[], rewindSeq: number | null) {

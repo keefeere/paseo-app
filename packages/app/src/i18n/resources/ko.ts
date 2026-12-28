@@ -186,7 +186,18 @@ export const ko: TranslationResources = {
         all: "전체",
         workspaces: "워크스페이스",
         archived: "보관됨",
+        messages: "메시지",
         actions: "작업",
+      },
+      messages: {
+        title: "메시지",
+        placeholder: "채팅 메시지 검색...",
+        searching: "메시지 검색 중…",
+        typeToSearch:
+          "채팅 메시지를 검색하려면 2자 이상 입력하세요. 정확히 일치시키려면 구절을 따옴표로 감싸세요.",
+        updateHost: "채팅 메시지를 검색하려면 호스트를 업데이트하세요.",
+        fromUser: "나",
+        fromAgent: "에이전트",
       },
       newAgent: "새 에이전트",
       searchFiles: "파일 검색",

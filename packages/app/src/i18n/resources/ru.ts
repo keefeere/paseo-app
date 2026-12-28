@@ -187,7 +187,18 @@ export const ru: TranslationResources = {
         all: "Все",
         workspaces: "Рабочие пространства",
         archived: "Архив",
+        messages: "Сообщения",
         actions: "Действия",
+      },
+      messages: {
+        title: "Сообщения",
+        placeholder: "Поиск по сообщениям чатов...",
+        searching: "Поиск сообщений…",
+        typeToSearch:
+          "Введите не меньше 2 символов, чтобы искать по сообщениям чатов. Фразу в кавычках ищем дословно.",
+        updateHost: "Обновите хост, чтобы искать по сообщениям чатов.",
+        fromUser: "Вы",
+        fromAgent: "Агент",
       },
       newAgent: "Новый агент",
       searchFiles: "Поиск файлов",

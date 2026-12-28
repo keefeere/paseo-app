@@ -447,3 +447,65 @@ it("counts one match per message from a host that reports no counts", async () =
     model.close();
   }
 });
+
+it("starts at the message a search result opened and keeps the rest navigable", async () => {
+  const revealed: string[] = [];
+  const queries: string[] = [];
+  const model = new ChatFindModel({
+    async search(query) {
+      queries.push(query);
+      return response([
+        { seq: 1, role: "assistant" },
+        { seq: 2, role: "assistant" },
+        { seq: 3, role: "assistant" },
+      ]);
+    },
+    async load() {
+      throw new Error("Already loaded");
+    },
+    async reveal(id) {
+      revealed.push(id);
+      return { count: 1, occurrence: 0 };
+    },
+    clear() {},
+  });
+  try {
+    model.updateHistory("epoch", [message(1), message(2), message(3)], null);
+    model.openAt("Максимальна", 2);
+    await expect.poll(() => model.getSnapshot().selectedItemId).toBe("row-2");
+    expect(model.getSnapshot()).toMatchObject({ open: true, query: "Максимальна", occurrence: 1 });
+    expect(queries).toEqual(["Максимальна"]);
+    model.next();
+    await expect.poll(() => model.getSnapshot().selectedItemId).toBe("row-3");
+    expect(revealed).toEqual(["row-2", "row-3"]);
+  } finally {
+    model.close();
+  }
+});
+
+it("starts at the next hit when the opened message no longer has one", async () => {
+  const model = new ChatFindModel({
+    async search() {
+      return response([
+        { seq: 1, role: "assistant" },
+        { seq: 4, role: "assistant" },
+      ]);
+    },
+    async load() {
+      throw new Error("Already loaded");
+    },
+    async reveal() {
+      return { count: 1, occurrence: 0 };
+    },
+    clear() {},
+  });
+  try {
+    model.updateHistory("epoch", [message(1), message(4)], null);
+    model.openAt("target", 2);
+    await expect.poll(() => model.getSnapshot().selectedItemId).toBe("row-4");
+    model.setQuery("target");
+    await expect.poll(() => model.getSnapshot().selectedItemId).toBe("row-1");
+  } finally {
+    model.close();
+  }
+});
