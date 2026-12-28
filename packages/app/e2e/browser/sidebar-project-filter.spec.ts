@@ -37,6 +37,8 @@ test.describe("Sidebar project filter", () => {
         "Show",
         "Project",
         "Show background",
+        // Fork: project grouping offers opening single-workspace projects from their header.
+        "Open single-workspace projects directly",
       ]);
       await closeSidebarDisplayPreferences(page);
 

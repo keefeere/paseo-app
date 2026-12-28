@@ -1,11 +1,13 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-export type CommandCenterTabName = "All" | "Workspaces" | "Archived" | "Actions";
+// Fork: Messages appears on hosts with agent history search.
+export type CommandCenterTabName = "All" | "Workspaces" | "Archived" | "Messages" | "Actions";
 
 const TAB_PLACEHOLDERS: Record<CommandCenterTabName, string> = {
   All: "Search workspaces and actions...",
   Workspaces: "Search workspaces...",
   Archived: "Search archived...",
+  Messages: "Search chat messages...",
   Actions: "Search actions...",
 };
 

@@ -31,6 +31,8 @@ test("display preferences and workspace kebabs open action sheets on compact lay
       "Show",
       "Project",
       "Show background",
+      // Fork: project grouping offers opening single-workspace projects from their header.
+      "Open single-workspace projects directly",
     ]);
     await closeMenuSheet(page);
 
