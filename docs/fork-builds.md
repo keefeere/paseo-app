@@ -66,7 +66,7 @@ The v0.22.4 updater has only two channels:
 - `stable` reads the latest non-prerelease GitHub release (`latest-linux.yml`).
 - `nightly` reads `v*-nightly.*` prereleases.
 
-A fork `X.Y.Z-beta.N` tag publishes a prerelease with `beta-linux.yml`. The porter is restoring the beta channel in the fork updater (upstream #13290 replaced it with nightly), so installed fork builds will update through the beta channel.
+A fork `X.Y.Z-beta.N` tag publishes a prerelease with `beta-linux.yml`. Fork builds follow the Beta channel, and a `-beta.N` build defaults to it, switching a saved Stable to Beta once. Stable reads `latest*.yml`, which the fork never publishes. Builds installed from 0.22.3-beta.901 still follow getpaseo/paseo, so install the next fork beta on them by hand once.
 
 ## iOS SideStore
 
