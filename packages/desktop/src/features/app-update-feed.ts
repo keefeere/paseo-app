@@ -1,6 +1,8 @@
 import type { AppReleaseChannel } from "./app-update-types.js";
 
-const REPOSITORY = { owner: "getpaseo", repo: "paseo" } as const;
+// Fork: must match `publish` in electron-builder.yml. The upstream feed would
+// replace a fork build with vanilla Paseo. See docs/fork-builds.md.
+const REPOSITORY = { owner: "keefeere", repo: "paseo-app" } as const;
 
 /**
  * Configures an electron-updater instance for `releaseChannel`.

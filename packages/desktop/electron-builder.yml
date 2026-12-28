@@ -35,10 +35,13 @@ extraResources:
     to: app-dist
   - from: assets/editor-targets
     to: editor-target-icons
+# Fork: fork builds update only from the fork. The upstream feed would replace
+# them with vanilla Paseo. The updater sets the same repository at runtime in
+# src/features/app-update-feed.ts. See docs/fork-builds.md.
 publish:
   provider: github
-  owner: getpaseo
-  repo: paseo
+  owner: keefeere
+  repo: paseo-app
 mac:
   artifactName: "Paseo-${version}-${arch}.${ext}"
   minimumSystemVersion: "13.0.0"
