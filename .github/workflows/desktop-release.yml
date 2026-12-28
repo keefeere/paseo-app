@@ -93,9 +93,12 @@ jobs:
             if [[ "$IS_PRERELEASE" == "true" ]]; then
               prerelease_flag="--prerelease"
             fi
+            # Fork: target the checked-out commit. A tag push's CHECKOUT_REF is the tag name,
+            # which the releases API rejects as a target (HTTP 422).
+            release_target="$(git rev-parse HEAD)"
             gh release create "$RELEASE_TAG" \
               --repo "${{ github.repository }}" \
-              --target "${{ env.CHECKOUT_REF }}" \
+              --target "$release_target" \
               --title "Paseo $RELEASE_TAG" \
               --notes "" \
               --draft \

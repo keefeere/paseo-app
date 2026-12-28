@@ -897,8 +897,10 @@ test("fork desktop releases create the draft on the checked-out commit and requi
   const workflow = readFileSync(new URL(".github/workflows/desktop-release.yml", repoRoot), "utf8");
   assert.match(
     workflow,
-    /gh release create "\$RELEASE_TAG" \\\n.*\n\s+--target "\$\{\{ env\.CHECKOUT_REF \}\}"/,
+    /release_target="\$\(git rev-parse HEAD\)"\n\s+gh release create "\$RELEASE_TAG" \\\n.*\n\s+--target "\$release_target"/,
   );
+  // A tag push's CHECKOUT_REF is the tag name, which the releases API rejects as a target.
+  assert.doesNotMatch(workflow, /--target "\$\{\{ env\.CHECKOUT_REF \}\}"/);
   assert.match(
     workflow,
     /else\n\s+# Fork: .*\n\s+expected_manifests=\("\$\{RELEASE_CHANNEL\}-linux\.yml"\)\n/,
