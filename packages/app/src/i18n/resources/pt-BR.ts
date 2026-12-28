@@ -2558,6 +2558,9 @@ export const ptBR: TranslationResources = {
   diffViewer: {
     empty: "Nenhuma alteração para exibir",
   },
+  chatLink: {
+    title: "Abrir link",
+  },
   serviceUrl: {
     title: "Abrir URL do serviço",
     message: "Abrir {{url}}?",
@@ -3164,6 +3167,11 @@ export const ptBR: TranslationResources = {
         options: {
           enter: "Enter",
           "mod-enter": "{{modifier}}+Enter",
+        },
+      },
+      chatLinks: {
+        options: {
+          inAppSide: "No Paseo, ao lado",
         },
       },
       serviceUrls: {

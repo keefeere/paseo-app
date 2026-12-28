@@ -1968,6 +1968,19 @@ function WorkspaceScreenContent({
     [commands],
   );
 
+  // Markdown links honor the chat link choice, which can put the tab beside the work.
+  const handleOpenMarkdownUrl = useCallback(
+    (url: string, options?: { side: boolean }) => {
+      if (!options?.side || !getIsElectron()) {
+        handleOpenUrlInBrowserTab(url);
+        return;
+      }
+      const { browserId } = createWorkspaceBrowser({ initialUrl: url });
+      openWorkspaceTargetBeside({ workspaceKey, target: { kind: "browser", browserId } });
+    },
+    [handleOpenUrlInBrowserTab, workspaceKey],
+  );
+
   useDesktopBrowserNewTabRequests({
     enabled: true,
     workspaceLayout,
@@ -3350,7 +3363,7 @@ function WorkspaceScreenContent({
         workspace={workspace}
         workspaceRoot={workspaceDirectory ?? undefined}
         onOpenWorkspaceFile={openMarkdownPath}
-        onOpenBrowserUrl={handleOpenUrlInBrowserTab}
+        onOpenBrowserUrl={handleOpenMarkdownUrl}
         toast={toast}
       >
         {renderedWorkspaceScreen}

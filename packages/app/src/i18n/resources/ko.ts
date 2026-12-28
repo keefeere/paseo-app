@@ -2546,6 +2546,9 @@ export const ko: TranslationResources = {
   diffViewer: {
     empty: "표시할 변경 사항이 없습니다",
   },
+  chatLink: {
+    title: "링크 열기",
+  },
   serviceUrl: {
     title: "서비스 URL 열기",
     message: "{{url}}을(를) 열까요?",
@@ -2923,6 +2926,9 @@ export const ko: TranslationResources = {
             label: "탐색기 사이드바에서 PR을 클릭할 때",
             description: "PR 상세 정보를 '변경 사항' 패널 옆에 엽니다",
           },
+          chatLinks: {
+            label: "채팅이나 문서에서 웹 링크를 클릭할 때",
+          },
           serviceUrls: { label: "스크립트의 서비스 URL을 클릭할 때" },
         },
       },
@@ -3199,6 +3205,11 @@ export const ko: TranslationResources = {
         options: {
           enter: "Enter",
           "mod-enter": "{{modifier}}+Enter",
+        },
+      },
+      chatLinks: {
+        options: {
+          inAppSide: "Paseo 옆 패널에서",
         },
       },
       serviceUrls: {

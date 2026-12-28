@@ -2591,6 +2591,9 @@ export const fr: TranslationResources = {
   diffViewer: {
     empty: "Aucune modification à afficher",
   },
+  chatLink: {
+    title: "Ouvrir le lien",
+  },
   serviceUrl: {
     title: "Ouvrir l’URL du service",
     message: "Ouvrir {{url}} ?",
@@ -2975,6 +2978,9 @@ export const fr: TranslationResources = {
             label: "Clic sur une pull request dans la barre latérale de l’explorateur",
             description: "Ouvrir les détails de la pull request à côté de Modifications",
           },
+          chatLinks: {
+            label: "Clic sur un lien web dans un chat ou un document",
+          },
           serviceUrls: {
             label: "Clic sur l’URL de service d’un script",
           },
@@ -3248,6 +3254,11 @@ export const fr: TranslationResources = {
         options: {
           enter: "Enter",
           "mod-enter": "{{modifier}}+Enter",
+        },
+      },
+      chatLinks: {
+        options: {
+          inAppSide: "Dans Paseo, sur le côté",
         },
       },
       serviceUrls: {

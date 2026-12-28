@@ -2547,6 +2547,9 @@ export const en = {
   diffViewer: {
     empty: "No changes to display",
   },
+  chatLink: {
+    title: "Open link",
+  },
   serviceUrl: {
     title: "Open service URL",
     message: "Open {{url}}?",
@@ -2924,6 +2927,9 @@ export const en = {
             label: "Clicking a pull request in the Explorer sidebar",
             description: "Open pull request details beside Changes",
           },
+          chatLinks: {
+            label: "Clicking a web link in a chat or document",
+          },
           serviceUrls: {
             label: "Clicking a script's service URL",
           },
@@ -3280,6 +3286,11 @@ export const en = {
         options: {
           enter: "Enter",
           "mod-enter": "{{modifier}}+Enter",
+        },
+      },
+      chatLinks: {
+        options: {
+          inAppSide: "In Paseo, on the side",
         },
       },
       serviceUrls: {

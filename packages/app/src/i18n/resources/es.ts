@@ -2576,6 +2576,9 @@ export const es: TranslationResources = {
   diffViewer: {
     empty: "No hay cambios para mostrar",
   },
+  chatLink: {
+    title: "Abrir enlace",
+  },
   serviceUrl: {
     title: "Servicio abiertoURL",
     message: "¿Abrir{{url}}?",
@@ -3182,6 +3185,11 @@ export const es: TranslationResources = {
         options: {
           enter: "Enter",
           "mod-enter": "{{modifier}}+Enter",
+        },
+      },
+      chatLinks: {
+        options: {
+          inAppSide: "En Paseo, al lado",
         },
       },
       serviceUrls: {

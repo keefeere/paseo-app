@@ -2571,6 +2571,9 @@ export const ru: TranslationResources = {
   diffViewer: {
     empty: "Нет изменений для отображения",
   },
+  chatLink: {
+    title: "Открыть ссылку",
+  },
   serviceUrl: {
     title: "Открыть URL сервиса",
     message: "Открыть {{url}}?",
@@ -2950,6 +2953,9 @@ export const ru: TranslationResources = {
             label: "Нажатие на pull request в панели проводника",
             description: "Открывать сведения о pull request рядом с панелью изменений",
           },
+          chatLinks: {
+            label: "Нажатие на веб-ссылку в чате или документе",
+          },
           serviceUrls: {
             label: "Нажатие на URL сервиса скрипта",
           },
@@ -3223,6 +3229,11 @@ export const ru: TranslationResources = {
         options: {
           enter: "Enter",
           "mod-enter": "{{modifier}}+Enter",
+        },
+      },
+      chatLinks: {
+        options: {
+          inAppSide: "В Paseo, сбоку",
         },
       },
       serviceUrls: {

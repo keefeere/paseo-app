@@ -5,6 +5,7 @@ import { useStableEvent } from "@/hooks/use-stable-event";
 import type { OpenFileDisposition } from "@/workspace/file-open";
 import { shouldRouteWorkspaceUrlToProxiedBrowser } from "@/desktop/browser/proxy";
 import { openExternalUrl } from "@/utils/open-external-url";
+import { resolveChatLinkDestination } from "./chat-link-behavior";
 import { formatFileLinkTooltipPath } from "./tooltip-path";
 import { normalizeInlinePathTarget, type InlinePathTarget } from "./parse";
 import { resolveInlinePathDestination } from "./path-open";
@@ -467,6 +468,13 @@ async function dispatchExternalUrl(input: {
   ) {
     current.onOpenBrowserUrl(input.url);
     return;
+  }
+  if (current.onOpenBrowserUrl) {
+    const destination = await resolveChatLinkDestination(input.url);
+    if (destination !== "external") {
+      current.onOpenBrowserUrl(input.url, { side: destination === "in-app-side" });
+      return;
+    }
   }
   try {
     await openExternalUrl(input.url);

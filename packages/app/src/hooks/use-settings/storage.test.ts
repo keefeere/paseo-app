@@ -440,6 +440,28 @@ describe("loadAppSettingsFromStorage", () => {
     expect(result.openInSidePane).not.toHaveProperty("changesLinks");
   });
 
+  it("opens chat links externally by default and keeps a stored choice", async () => {
+    const defaults = await loadAppSettingsFromStorage(makeDeps());
+    const stored = await loadAppSettingsFromStorage(
+      makeDeps({
+        storage: createInMemoryKeyValueStorage({
+          [APP_SETTINGS_KEY]: JSON.stringify({ chatLinkBehavior: "in-app-side" }),
+        }),
+      }),
+    );
+    const unknown = await loadAppSettingsFromStorage(
+      makeDeps({
+        storage: createInMemoryKeyValueStorage({
+          [APP_SETTINGS_KEY]: JSON.stringify({ chatLinkBehavior: "teleport" }),
+        }),
+      }),
+    );
+
+    expect(defaults.chatLinkBehavior).toBe("external");
+    expect(stored.chatLinkBehavior).toBe("in-app-side");
+    expect(unknown.chatLinkBehavior).toBe("external");
+  });
+
   it("opens terminals in the main panel by default and keeps a stored side choice", async () => {
     const defaults = await loadAppSettingsFromStorage(makeDeps());
     const side = await loadAppSettingsFromStorage(

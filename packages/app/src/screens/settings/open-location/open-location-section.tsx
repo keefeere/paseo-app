@@ -4,6 +4,7 @@ import { SettingsSection, SettingsCard, SettingsSelect } from "@/components/sett
 import {
   useAppSettings,
   type OpenInSidePanePreferences,
+  type ChatLinkBehavior,
   type PullRequestOpenLocation,
   type ServiceUrlBehavior,
 } from "@/hooks/use-settings";
@@ -22,6 +23,20 @@ const SERVICE_URL_BEHAVIORS: readonly ServiceUrlBehavior[] = ["ask", "in-app", "
 const SERVICE_URL_LABEL_KEYS: Record<ServiceUrlBehavior, string> = {
   ask: "settings.general.serviceUrls.options.ask",
   "in-app": "settings.general.serviceUrls.options.inApp",
+  external: "settings.general.serviceUrls.options.external",
+};
+
+const CHAT_LINK_BEHAVIORS: readonly ChatLinkBehavior[] = [
+  "ask",
+  "in-app",
+  "in-app-side",
+  "external",
+];
+
+const CHAT_LINK_LABEL_KEYS: Record<ChatLinkBehavior, string> = {
+  ask: "settings.general.serviceUrls.options.ask",
+  "in-app": "settings.general.serviceUrls.options.inApp",
+  "in-app-side": "settings.general.chatLinks.options.inAppSide",
   external: "settings.general.serviceUrls.options.external",
 };
 
@@ -84,7 +99,31 @@ function ServiceUrlRow() {
   );
 }
 
-/** Where things open: files, diffs, subagents, pull requests, and script URLs. Desktop only. */
+function ChatLinkRow() {
+  const { t } = useTranslation();
+  const { settings, updateSettings } = useAppSettings();
+  const options = useMemo(
+    () => CHAT_LINK_BEHAVIORS.map((value) => ({ value, label: t(CHAT_LINK_LABEL_KEYS[value]) })),
+    [t],
+  );
+  const change = useCallback(
+    (chatLinkBehavior: ChatLinkBehavior) => void updateSettings({ chatLinkBehavior }),
+    [updateSettings],
+  );
+  return (
+    <SettingsSelect
+      label={t("settings.layout.openInSidePane.sources.chatLinks.label")}
+      value={settings.chatLinkBehavior}
+      options={options}
+      onValueChange={change}
+    />
+  );
+}
+
+/**
+ * Where things open: files, diffs, subagents, pull requests, script URLs and web links.
+ * Desktop only.
+ */
 export function OpenLocationSection() {
   const { t } = useTranslation();
   const { settings, updateSettings } = useAppSettings();
@@ -118,6 +157,7 @@ export function OpenLocationSection() {
           onDestinationChange={handleDestinationChange}
         />
         <ServiceUrlRow />
+        <ChatLinkRow />
       </SettingsCard>
     </SettingsSection>
   );

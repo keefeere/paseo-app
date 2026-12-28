@@ -29,7 +29,11 @@ export interface AssistantFileLinkResolverConfig {
   workspaceRoot?: string;
   relativePathBase?: string;
   onOpenWorkspaceFile?: (target: InlinePathTarget, disposition: OpenFileDisposition) => void;
-  onOpenBrowserUrl?: (url: string) => void;
+  /**
+   * Opens a URL in a Paseo browser tab of the workspace, beside the work when `side` is set. A
+   * nested provider without one uses its parent's, so chat links reach the workspace's tabs.
+   */
+  onOpenBrowserUrl?: (url: string, options?: { side: boolean }) => void;
   toast?: ToastApi | null;
 }
 
@@ -68,6 +72,8 @@ export function AssistantFileLinkResolverProvider({
   toast,
   children,
 }: AssistantFileLinkResolverProviderProps) {
+  const parent = useContext(AssistantFileLinkResolverContext);
+  const browserUrlOpener = onOpenBrowserUrl ?? parent?.configRef.current.onOpenBrowserUrl;
   const configRef = useRef<AssistantFileLinkResolverConfig>({
     client,
     serverId,
@@ -75,7 +81,7 @@ export function AssistantFileLinkResolverProvider({
     workspaceRoot,
     relativePathBase,
     onOpenWorkspaceFile,
-    onOpenBrowserUrl,
+    onOpenBrowserUrl: browserUrlOpener,
     toast,
   });
   configRef.current = {
@@ -85,7 +91,7 @@ export function AssistantFileLinkResolverProvider({
     workspaceRoot,
     relativePathBase,
     onOpenWorkspaceFile,
-    onOpenBrowserUrl,
+    onOpenBrowserUrl: browserUrlOpener,
     toast,
   };
 

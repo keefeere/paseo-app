@@ -2542,6 +2542,9 @@ export const ja: TranslationResources = {
   diffViewer: {
     empty: "表示する変更がありません",
   },
+  chatLink: {
+    title: "リンクを開く",
+  },
   serviceUrl: {
     title: "サービスURLを開く",
     message: "{{url}}を開きますか？",
@@ -3144,6 +3147,11 @@ export const ja: TranslationResources = {
         options: {
           enter: "Enter",
           "mod-enter": "{{modifier}}+Enter",
+        },
+      },
+      chatLinks: {
+        options: {
+          inAppSide: "Paseo のサイドに",
         },
       },
       serviceUrls: {

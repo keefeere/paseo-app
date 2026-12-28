@@ -2500,6 +2500,9 @@ export const zhCN: TranslationResources = {
   diffViewer: {
     empty: "没有可显示的变更",
   },
+  chatLink: {
+    title: "打开链接",
+  },
   serviceUrl: {
     title: "打开服务 URL",
     message: "打开 {{url}}？",
@@ -2876,6 +2879,9 @@ export const zhCN: TranslationResources = {
             label: "点击资源管理器侧边栏中的拉取请求",
             description: "在更改旁打开拉取请求详情",
           },
+          chatLinks: {
+            label: "点击聊天或文档中的网页链接",
+          },
           serviceUrls: {
             label: "点击脚本的服务 URL",
           },
@@ -3133,6 +3139,11 @@ export const zhCN: TranslationResources = {
         options: {
           enter: "Enter",
           "mod-enter": "{{modifier}}+Enter",
+        },
+      },
+      chatLinks: {
+        options: {
+          inAppSide: "在 Paseo 侧边",
         },
       },
       serviceUrls: {
