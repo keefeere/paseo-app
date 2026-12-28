@@ -22,6 +22,10 @@ describe("plugin host navigation", () => {
         destinations.push(input);
         return buildHostWorkspaceRoute(input.serverId, input.workspaceId);
       },
+      openTerminal: (input) => {
+        destinations.push({ terminal: input });
+        return buildHostWorkspaceRoute(input.serverId, input.workspaceId);
+      },
       focusHost: (serverId) => {
         focusedHosts.push(serverId);
         useSidebarViewStore.getState().focusHost(serverId);
@@ -74,6 +78,23 @@ describe("plugin host navigation", () => {
         target: { kind: "browser", browserId: "browser-2" },
       },
     ]);
+  });
+
+  it("reveals a terminal in the selected or explicit host workspace and refuses unknown ones", () => {
+    const { navigation, destinations } = setup(false);
+    navigation.openTerminal!({ workspaceId: "one", terminalId: "term-1" });
+    navigation.openTerminal!({ workspaceId: "two", terminalId: "term-2", serverId: "remote" });
+    expect(destinations).toEqual([
+      { terminal: { serverId: "selected", workspaceId: "one", terminalId: "term-1" } },
+      { terminal: { serverId: "remote", workspaceId: "two", terminalId: "term-2" } },
+    ]);
+    expect(() => navigation.openTerminal!({ workspaceId: "gone", terminalId: "t" })).toThrow(
+      "Workspace is unavailable on the requested host.",
+    );
+    expect(() => navigation.openTerminal!({ workspaceId: "one", terminalId: " " })).toThrow(
+      "terminalId is required.",
+    );
+    expect(destinations).toHaveLength(2);
   });
 
   it("can return from a remote workspace to the installation host without toggling it off", () => {
@@ -168,6 +189,7 @@ describe("plugin host navigation", () => {
       resolveWorkspace: () => null,
       openAgent: unavailable,
       openWorkspace: unavailable,
+      openTerminal: unavailable,
       createBrowser: unavailable,
       focusHost: (serverId) => focusedHosts.push(serverId),
     });

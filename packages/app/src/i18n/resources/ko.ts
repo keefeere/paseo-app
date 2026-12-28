@@ -2911,6 +2911,10 @@ export const ko: TranslationResources = {
             label: "에이전트 채팅에서 하위 에이전트를 클릭할 때",
             description: "하위 에이전트를 상위 에이전트 옆에 엽니다",
           },
+          terminals: {
+            label: "터미널 열기",
+            description: "새 터미널을 작업 옆에 엽니다",
+          },
           pullRequests: {
             label: "탐색기 사이드바에서 PR을 클릭할 때",
             description: "PR 상세 정보를 '변경 사항' 패널 옆에 엽니다",

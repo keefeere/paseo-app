@@ -440,6 +440,20 @@ describe("loadAppSettingsFromStorage", () => {
     expect(result.openInSidePane).not.toHaveProperty("changesLinks");
   });
 
+  it("opens terminals in the main panel by default and keeps a stored side choice", async () => {
+    const defaults = await loadAppSettingsFromStorage(makeDeps());
+    const side = await loadAppSettingsFromStorage(
+      makeDeps({
+        storage: createInMemoryKeyValueStorage({
+          [APP_SETTINGS_KEY]: JSON.stringify({ openInSidePane: { terminals: true } }),
+        }),
+      }),
+    );
+
+    expect(defaults.openInSidePane.terminals).toBe(false);
+    expect(side.openInSidePane.terminals).toBe(true);
+  });
+
   it("defaults PRs to Explorer and preserves the legacy side choice", async () => {
     const defaults = await loadAppSettingsFromStorage(makeDeps());
     const legacySide = await loadAppSettingsFromStorage(

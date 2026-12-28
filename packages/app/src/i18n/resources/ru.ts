@@ -2938,6 +2938,10 @@ export const ru: TranslationResources = {
             label: "Нажатие на субагента в чате с агентом",
             description: "Открывать субагентов рядом с родительским агентом",
           },
+          terminals: {
+            label: "Открытие терминала",
+            description: "Открывать новые терминалы рядом с рабочей областью",
+          },
           pullRequests: {
             label: "Нажатие на pull request в панели проводника",
             description: "Открывать сведения о pull request рядом с панелью изменений",

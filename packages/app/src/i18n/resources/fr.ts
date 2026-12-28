@@ -2963,6 +2963,10 @@ export const fr: TranslationResources = {
             label: "Clic sur un sous-agent dans une conversation d’agent",
             description: "Ouvrir les sous-agents à côté de leur agent parent",
           },
+          terminals: {
+            label: "Ouverture d’un terminal",
+            description: "Ouvrir les nouveaux terminaux à côté de votre travail",
+          },
           pullRequests: {
             label: "Clic sur une pull request dans la barre latérale de l’explorateur",
             description: "Ouvrir les détails de la pull request à côté de Modifications",

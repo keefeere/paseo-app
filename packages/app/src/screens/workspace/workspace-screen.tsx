@@ -84,6 +84,8 @@ import {
 import {
   openPreferredWorkspacePreview,
   openPreferredWorkspaceTarget,
+  resolveDiscoveredTerminalPlacement,
+  resolvePreferredSidePlacement,
   openWorkspaceTargetBeside,
 } from "@/workspace-tabs/open-beside";
 import { openWorkspacePullRequest } from "@/workspace-tabs/open-supporting-view";
@@ -1062,6 +1064,7 @@ function shouldShowWorkspaceScreenHeader(input: {
 }
 
 interface WorkspaceTerminalTabActionsInput {
+  workspaceKey: string;
   tabCommands: Pick<WorkspaceTabCommands, "open" | "replace">;
   labels: {
     workspacePathUnavailable: string;
@@ -1085,10 +1088,23 @@ interface WorkspaceTerminalTabActions {
 }
 
 function useWorkspaceTerminalTabActions({
+  workspaceKey,
   tabCommands,
   labels,
   toast,
 }: WorkspaceTerminalTabActionsInput): WorkspaceTerminalTabActions {
+  const openInSidePane = useSettings((settings) => settings.openInSidePane);
+  // A terminal opened without a pane of its own goes where the user prefers terminals.
+  const preferredTerminalPlacement = useCallback(
+    () =>
+      resolvePreferredSidePlacement({
+        workspaceKey,
+        source: "terminals",
+        preferences: openInSidePane,
+        focus: true,
+      }),
+    [openInSidePane, workspaceKey],
+  );
   const handleTerminalCreated = useCallback(
     ({ terminalId, destination }: { terminalId: string; destination: TerminalTabDestination }) => {
       if (destination.kind === "replace") {
@@ -1098,18 +1114,21 @@ function useWorkspaceTerminalTabActions({
         });
         return;
       }
-      tabCommands.open(
-        { kind: "terminal", terminalId },
-        { placement: paneLocalPlacement(destination.paneId) },
-      );
+      const placement = destination.paneId
+        ? paneLocalPlacement(destination.paneId)
+        : (preferredTerminalPlacement() ?? FOCUSED_PANE_PLACEMENT);
+      tabCommands.open({ kind: "terminal", terminalId }, { placement });
     },
-    [tabCommands],
+    [preferredTerminalPlacement, tabCommands],
   );
   const handleScriptTerminalSelected = useCallback(
     (terminalId: string) => {
-      tabCommands.open({ kind: "terminal", terminalId }, { placement: FOCUSED_PANE_PLACEMENT });
+      tabCommands.open(
+        { kind: "terminal", terminalId },
+        { placement: preferredTerminalPlacement() ?? FOCUSED_PANE_PLACEMENT },
+      );
     },
-    [tabCommands],
+    [preferredTerminalPlacement, tabCommands],
   );
   const handleWorkspacePathUnavailable = useCallback(() => {
     toast.error(labels.workspacePathUnavailable);
@@ -1320,6 +1339,7 @@ function WorkspaceScreenContent({
     handleTerminalCreateQueued,
     handleTerminalCreateFailed,
   } = useWorkspaceTerminalTabActions({
+    workspaceKey,
     tabCommands: commands.tabs,
     labels: {
       workspacePathUnavailable: t("workspace.header.toasts.workspacePathUnavailable"),
@@ -1654,19 +1674,27 @@ function WorkspaceScreenContent({
       return pending?.serverId === normalizedServerId && pending.lifecycle === "active";
     });
 
+    const hasActivePendingTerminalCreate =
+      createTerminalMutation.isPending || pendingTerminalCreateInput !== null;
+    const snapshot = buildWorkspaceTabSnapshot({
+      agentVisibility: workspaceAgentVisibility,
+      agentsHydrated: agentsHydratedForTabs,
+      terminalsHydrated: terminalsQuery.isSuccess,
+      terminalsSettled: terminalsSettledForTabs,
+      knownTerminalIds,
+      standaloneTerminalIds,
+      hasActivePendingTerminalCreate,
+      hasActivePendingDraftCreate: hasActivePendingDraftCreateInWorkspace,
+    });
+    const terminalPlacement = resolveDiscoveredTerminalPlacement({
+      workspaceKey,
+      terminalIds: standaloneTerminalIds,
+      preferences: openInSidePane,
+      hasPendingCreate: hasActivePendingTerminalCreate,
+    });
     reconcileWorkspaceTabs(
       workspaceKey,
-      buildWorkspaceTabSnapshot({
-        agentVisibility: workspaceAgentVisibility,
-        agentsHydrated: agentsHydratedForTabs,
-        terminalsHydrated: terminalsQuery.isSuccess,
-        terminalsSettled: terminalsSettledForTabs,
-        knownTerminalIds,
-        standaloneTerminalIds,
-        hasActivePendingTerminalCreate:
-          createTerminalMutation.isPending || pendingTerminalCreateInput !== null,
-        hasActivePendingDraftCreate: hasActivePendingDraftCreateInWorkspace,
-      }),
+      terminalPlacement ? { ...snapshot, terminalPlacement } : snapshot,
     );
   }, [
     agentsHydratedForTabs,
@@ -1679,6 +1707,7 @@ function WorkspaceScreenContent({
     workspaceKey,
     reconcileWorkspaceTabs,
     knownTerminalIds,
+    openInSidePane,
     standaloneTerminalIds,
     terminalsQuery.isSuccess,
     terminalsSettledForTabs,

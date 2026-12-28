@@ -2864,6 +2864,10 @@ export const zhCN: TranslationResources = {
             label: "点击智能体聊天中的子智能体",
             description: "在父智能体旁打开子智能体",
           },
+          terminals: {
+            label: "打开终端",
+            description: "在工作区旁打开新终端",
+          },
           pullRequests: {
             label: "点击资源管理器侧边栏中的拉取请求",
             description: "在更改旁打开拉取请求详情",

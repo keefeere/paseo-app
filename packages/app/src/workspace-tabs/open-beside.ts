@@ -79,6 +79,51 @@ function canReplacePreview(input: {
   );
 }
 
+/**
+ * The side pane, when the source's preference asks for it and the workspace renders split panes.
+ * Undefined leaves the caller's own placement. `focus: false` creates the pane without moving
+ * focus into it, for tabs that open on their own.
+ */
+export function resolvePreferredSidePlacement(input: {
+  workspaceKey: string;
+  source: OpenInSidePaneSource;
+  preferences: OpenInSidePanePreferences;
+  focus: boolean;
+}): WorkspaceTabPlacement | undefined {
+  if (!input.preferences[input.source] || !canOpenBeside()) return undefined;
+  const paneId = useWorkspaceLayoutStore
+    .getState()
+    .ensureSidePane(input.workspaceKey, { focus: input.focus });
+  return paneId ? { mode: "pane", paneId } : undefined;
+}
+
+/**
+ * Where terminals the workspace discovers open (one started by an agent, a script or the CLI):
+ * beside the work when the user prefers terminals there. Only a terminal that has no tab yet
+ * makes the side pane, so reconciling an unchanged workspace never splits it.
+ */
+export function resolveDiscoveredTerminalPlacement(input: {
+  workspaceKey: string;
+  terminalIds: Iterable<string>;
+  preferences: OpenInSidePanePreferences;
+  hasPendingCreate: boolean;
+}): WorkspaceTabPlacement | undefined {
+  if (input.hasPendingCreate || !input.preferences.terminals) return undefined;
+  const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[input.workspaceKey];
+  if (!layout) return undefined;
+  const open = new Set<string>();
+  for (const tab of collectAllTabs(layout.root)) {
+    if (tab.target.kind === "terminal") open.add(tab.target.terminalId);
+  }
+  if ([...input.terminalIds].every((terminalId) => open.has(terminalId))) return undefined;
+  return resolvePreferredSidePlacement({
+    workspaceKey: input.workspaceKey,
+    source: "terminals",
+    preferences: input.preferences,
+    focus: false,
+  });
+}
+
 /** Opens an implicit target according to its source-specific desktop preference. */
 export function openPreferredWorkspaceTarget(
   input: OpenPreferredWorkspaceTargetInput,

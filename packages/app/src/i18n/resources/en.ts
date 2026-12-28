@@ -2912,6 +2912,10 @@ export const en = {
             label: "Clicking a subagent in an agent chat",
             description: "Open subagents beside their parent agent",
           },
+          terminals: {
+            label: "Opening a terminal",
+            description: "Open new terminals beside your work",
+          },
           pullRequests: {
             label: "Clicking a pull request in the Explorer sidebar",
             description: "Open pull request details beside Changes",

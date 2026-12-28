@@ -291,6 +291,8 @@ export interface WorkspaceTabSnapshot {
   knownTerminalIds?: Iterable<string>;
   standaloneTerminalIds: Iterable<string>;
   hasActivePendingTerminalCreate?: boolean;
+  /** Where a discovered terminal's tab opens; the ambient pane by default. Never focused. */
+  terminalPlacement?: WorkspaceTabPlacement;
   hasActivePendingDraftCreate?: boolean;
 }
 
@@ -2472,6 +2474,7 @@ function isTerminalTab(
 function openEntityTabWithoutFocusing(input: {
   layout: WorkspaceLayout;
   target: WorkspaceTabTarget;
+  placement?: WorkspaceTabPlacement;
   explorerSidebarPaneId: string | null;
   reservedTabIds: ReadonlySet<string> | undefined;
 }): WorkspaceLayout {
@@ -2480,7 +2483,7 @@ function openEntityTabWithoutFocusing(input: {
       layout: input.layout,
       target: input.target,
       now: Date.now(),
-      placement: AMBIENT_PLACEMENT,
+      placement: input.placement ?? AMBIENT_PLACEMENT,
       explorerSidebarPaneId: input.explorerSidebarPaneId,
       reservedTabIds: input.reservedTabIds,
       createTabId: () => buildDeterministicWorkspaceTabId(input.target),
@@ -2570,6 +2573,7 @@ function addMissingEntityTabs(input: {
   autoOpenAgentIds: Set<string>;
   representedAgentIds: Set<string>;
   standaloneTerminalIds: Set<string>;
+  terminalPlacement: WorkspaceTabPlacement | undefined;
   hasActivePendingTerminalCreate: boolean;
   hasActivePendingDraftCreate: boolean;
   explorerSidebarPaneId: string | null;
@@ -2618,6 +2622,7 @@ function addMissingEntityTabs(input: {
       nextLayout = openEntityTabWithoutFocusing({
         layout: nextLayout,
         target: { kind: "terminal", terminalId },
+        placement: input.terminalPlacement,
         explorerSidebarPaneId,
         reservedTabIds: input.reservedTabIds,
       });
@@ -2716,6 +2721,7 @@ export function reconcileWorkspaceTabs(
     autoOpenAgentIds: autoOpenSet,
     representedAgentIds,
     standaloneTerminalIds,
+    terminalPlacement: snapshot.terminalPlacement,
     hasActivePendingTerminalCreate: snapshot.hasActivePendingTerminalCreate ?? false,
     hasActivePendingDraftCreate: snapshot.hasActivePendingDraftCreate ?? false,
     explorerSidebarPaneId: state.explorerSidebarPaneId,

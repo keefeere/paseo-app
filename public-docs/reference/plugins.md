@@ -424,6 +424,16 @@ openBrowser({ url, workspaceId: remoteWorkspaceId, serverId: remoteServerId });
 `serverId` selects workspace ownership. The page runs on your local desktop, including
 for remote workspaces; `localhost` URLs refer to that desktop.
 
+#### Reveal a terminal
+
+`navigation.openTerminal({ workspaceId, terminalId, serverId? }): void` reveals an existing
+terminal in its workspace. A terminal that has no tab yet opens where the user prefers terminals
+(**Settings → Layout → Open location → Opening a terminal**); a terminal that has a tab keeps its
+place. It never creates a terminal or runs a command. Older clients leave it `undefined`, so check
+it before rendering the action, and call it from the user's press, not from a render or effect.
+It throws the same `workspaceId is required.` and `Workspace is unavailable on the requested
+host.` errors as `openBrowser`, and `terminalId is required.` for an empty terminal ID.
+
 #### Errors and refusal
 
 | Condition                                                                 | Result                                                                         |

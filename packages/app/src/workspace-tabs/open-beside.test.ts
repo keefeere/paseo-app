@@ -20,6 +20,8 @@ import {
   openPreferredWorkspacePreview,
   openPreferredWorkspaceTarget,
   openWorkspaceTargetBeside,
+  resolveDiscoveredTerminalPlacement,
+  resolvePreferredSidePlacement,
 } from "@/workspace-tabs/open-beside";
 import { workspaceRef } from "@/workspace/ref";
 
@@ -167,5 +169,101 @@ describe("opening beside", () => {
     expect(useWorkspaceLayoutStore.getState().sidePaneIdByWorkspace[WORKSPACE_KEY]).toBeFalsy();
     expect(paneIdHolding(preferredTabId)).toBe("main");
     expect(paneIdHolding(besideTabId)).toBe("main");
+  });
+});
+
+describe("terminal open location", () => {
+  const onSide = { ...DEFAULT_APP_SETTINGS.openInSidePane, terminals: true };
+
+  function openAgentTab() {
+    return useWorkspaceLayoutStore.getState().openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "agent", agentId: "agent-1" },
+      intent: "reveal",
+    });
+  }
+
+  function reconcileTerminals(terminalIds: string[], preferences = onSide) {
+    const terminalPlacement = resolveDiscoveredTerminalPlacement({
+      workspaceKey: WORKSPACE_KEY,
+      terminalIds,
+      preferences,
+      hasPendingCreate: false,
+    });
+    useWorkspaceLayoutStore.getState().reconcileTabs(WORKSPACE_KEY, {
+      agentsHydrated: true,
+      terminalsHydrated: true,
+      activeAgentIds: ["agent-1"],
+      autoOpenAgentIds: [],
+      standaloneTerminalIds: terminalIds,
+      ...(terminalPlacement ? { terminalPlacement } : {}),
+    });
+  }
+
+  it("opens a discovered terminal in the side pane without moving focus", () => {
+    const agentTabId = openAgentTab();
+    reconcileTerminals(["term-1"]);
+
+    const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY];
+    const sidePaneId = useWorkspaceLayoutStore.getState().sidePaneIdByWorkspace[WORKSPACE_KEY];
+    expect(sidePaneId).toBeTruthy();
+    const sidePane = findPaneById(layout.root, sidePaneId!);
+    const terminalTab = collectAllTabs(layout.root).find((tab) => tab.target.kind === "terminal");
+    expect(sidePane?.tabIds).toEqual([terminalTab?.tabId]);
+    expect(layout.focusedPaneId).toBe("main");
+    expect(findPaneById(layout.root, "main")?.focusedTabId).toBe(agentTabId);
+  });
+
+  it("keeps discovered terminals in the ambient pane when the preference is off", () => {
+    openAgentTab();
+    reconcileTerminals(["term-1"], DEFAULT_APP_SETTINGS.openInSidePane);
+
+    const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY];
+    expect(collectAllPanes(layout.root)).toHaveLength(1);
+    expect(useWorkspaceLayoutStore.getState().sidePaneIdByWorkspace[WORKSPACE_KEY]).toBeUndefined();
+  });
+
+  it("splits nothing for terminals that already have tabs or a create still pending", () => {
+    openAgentTab();
+    reconcileTerminals(["term-1"], DEFAULT_APP_SETTINGS.openInSidePane);
+    expect(
+      resolveDiscoveredTerminalPlacement({
+        workspaceKey: WORKSPACE_KEY,
+        terminalIds: ["term-1"],
+        preferences: onSide,
+        hasPendingCreate: false,
+      }),
+    ).toBeUndefined();
+    expect(
+      resolveDiscoveredTerminalPlacement({
+        workspaceKey: WORKSPACE_KEY,
+        terminalIds: ["term-2"],
+        preferences: onSide,
+        hasPendingCreate: true,
+      }),
+    ).toBeUndefined();
+    const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY];
+    expect(collectAllPanes(layout.root)).toHaveLength(1);
+  });
+
+  it("places a preferred terminal beside the work only where panes split", () => {
+    openAgentTab();
+    expect(
+      resolvePreferredSidePlacement({
+        workspaceKey: WORKSPACE_KEY,
+        source: "terminals",
+        preferences: onSide,
+        focus: true,
+      }),
+    ).toMatchObject({ mode: "pane" });
+    useWorkspaceLayoutStore.getState().setLayoutMode("compact");
+    expect(
+      resolvePreferredSidePlacement({
+        workspaceKey: WORKSPACE_KEY,
+        source: "terminals",
+        preferences: onSide,
+        focus: true,
+      }),
+    ).toBeUndefined();
   });
 });

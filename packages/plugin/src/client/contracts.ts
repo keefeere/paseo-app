@@ -75,6 +75,16 @@ interface PluginNavigableHostProps extends PluginHostProps {
       readonly workspaceId: string;
       readonly serverId?: string;
     }) => void;
+    /**
+     * Reveals an existing terminal in its workspace. A terminal without a tab opens where the user
+     * prefers terminals (Settings → Layout → Open location). It never creates a terminal.
+     * Undefined on older clients.
+     */
+    readonly openTerminal?: (input: {
+      readonly workspaceId: string;
+      readonly terminalId: string;
+      readonly serverId?: string;
+    }) => void;
   };
 }
 
