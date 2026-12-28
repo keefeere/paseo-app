@@ -43,10 +43,24 @@ test("declining the Nightly warning stays on Stable", async ({ page }) => {
   await expect(releaseChannelRow(page).getByRole("link")).toHaveCount(0);
 });
 
-test("a stored Beta preference shows as Stable", async ({ page }) => {
+// Fork: Beta follows the fork's -beta.N releases on keefeere/paseo-app.
+test("a stored Beta preference shows as Beta", async ({ page }) => {
   await openDesktopUpdateSettings(page, { releaseChannel: "beta" });
 
   await expect(
-    releaseChannelRow(page).getByRole("button", { name: "Stable", exact: true }),
+    releaseChannelRow(page).getByRole("button", { name: "Beta", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
+  await expect(releaseChannelRow(page)).toContainText(
+    "Fork builds from keefeere/paseo-app, released as betas",
+  );
+  await expect(releaseChannelRow(page).getByRole("link")).toHaveCount(0);
+});
+
+test("choosing Beta needs no Nightly warning", async ({ page }) => {
+  await openDesktopUpdateSettings(page);
+
+  await chooseReleaseChannel(page, "Beta");
+
+  expect(await nightlyQuestions(page)).toEqual([]);
+  await expect.poll(() => storedReleaseChannel(page)).toBe("beta");
 });

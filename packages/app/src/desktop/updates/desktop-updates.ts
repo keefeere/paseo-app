@@ -36,23 +36,29 @@ export interface DesktopRuntimeInfo {
   runningUnderARM64Translation: boolean;
 }
 
-export type DesktopReleaseChannel = "stable" | "nightly";
+// Fork: "beta" follows the fork's X.Y.Z-beta.N prereleases on keefeere/paseo-app.
+export type DesktopReleaseChannel = "stable" | "beta" | "nightly";
+
+const BETA_VERSION = /^v?\d+\.\d+\.\d+-beta\.\d+$/;
 
 /**
  * What the release channel setting means for this install. Updates never downgrade, so a user who
- * leaves Nightly keeps the installed Nightly until a newer Stable ships.
+ * leaves Beta or Nightly keeps the installed build until a newer Stable ships.
  */
-export type ReleaseChannelStatus = "stable" | "nightly" | "leavingNightly";
+export type ReleaseChannelStatus = "stable" | "beta" | "nightly" | "leavingBeta" | "leavingNightly";
 
 export function resolveReleaseChannelStatus(
   releaseChannel: DesktopReleaseChannel,
   appVersion: string | null,
 ): ReleaseChannelStatus {
-  if (releaseChannel === "nightly") {
-    return "nightly";
+  if (releaseChannel !== "stable") {
+    return releaseChannel;
   }
   if (appVersion && isNightlyVersion(appVersion)) {
     return "leavingNightly";
+  }
+  if (appVersion && BETA_VERSION.test(appVersion.trim())) {
+    return "leavingBeta";
   }
   return "stable";
 }

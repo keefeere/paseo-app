@@ -3342,7 +3342,11 @@ export const fr: TranslationResources = {
         nightlyDescription:
           "Compilée depuis main les jours où elle change. Des choses peuvent casser.",
         leavingNightly: "Cette Nightly reste installée jusqu'à ce que Stable la rattrape",
+        betaDescription: "Versions du fork keefeere/paseo-app, publiées en bêta",
+        leavingBeta:
+          "Le fork ne publie que des bêtas, donc Stable n'a pas de mise à jour pour cette version",
         stable: "Stable",
+        beta: "Bêta",
         nightly: "Nightly",
         reportIssue: "Signaler un problème",
         viewChanges: "Voir les modifications",

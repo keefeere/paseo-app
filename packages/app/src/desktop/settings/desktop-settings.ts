@@ -165,6 +165,13 @@ function parseUpdateMode(value: unknown): DesktopUpdateMode {
   return DEFAULT_DESKTOP_SETTINGS.updates.mode;
 }
 
+function parseReleaseChannel(value: unknown): ReleaseChannel {
+  if (value === "stable" || value === "beta" || value === "nightly") {
+    return value;
+  }
+  return DEFAULT_DESKTOP_SETTINGS.releaseChannel;
+}
+
 function parseDesktopSettings(raw: unknown): DesktopSettings {
   const record = isRecord(raw) ? raw : {};
   const updates = isRecord(record.updates) ? record.updates : {};
@@ -172,7 +179,7 @@ function parseDesktopSettings(raw: unknown): DesktopSettings {
   const daemon = isRecord(record.daemon) ? record.daemon : {};
 
   return {
-    releaseChannel: record.releaseChannel === "nightly" ? "nightly" : "stable",
+    releaseChannel: parseReleaseChannel(record.releaseChannel),
     updates: {
       mode: parseUpdateMode(updates.mode),
     },

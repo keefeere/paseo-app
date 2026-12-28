@@ -82,7 +82,7 @@ export function releaseChannelRow(page: Page) {
   return page.getByTestId("settings-release-channel");
 }
 
-export async function chooseReleaseChannel(page: Page, label: "Stable" | "Nightly") {
+export async function chooseReleaseChannel(page: Page, label: "Stable" | "Beta" | "Nightly") {
   await releaseChannelRow(page).getByRole("button", { name: label, exact: true }).click();
 }
 

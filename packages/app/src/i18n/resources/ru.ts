@@ -3317,7 +3317,11 @@ export const ru: TranslationResources = {
         description: "Сборки Nightly выходят в дни, когда меняется main",
         nightlyDescription: "Собирается из main в дни, когда он меняется. Что-то может сломаться.",
         leavingNightly: "Эта сборка Nightly останется, пока стабильный канал её не догонит",
+        betaDescription: "Сборки форка keefeere/paseo-app, выходят как бета",
+        leavingBeta:
+          "Форк выпускает только бета-версии, поэтому в стабильном канале нет обновлений для этой сборки",
         stable: "Стабильный",
+        beta: "Бета",
         nightly: "Nightly",
         reportIssue: "Сообщить о проблеме",
         viewChanges: "Посмотреть изменения",

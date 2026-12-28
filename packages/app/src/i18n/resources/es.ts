@@ -3272,7 +3272,11 @@ export const es: TranslationResources = {
         description: "Hay builds Nightly los días en que main cambia",
         nightlyDescription: "Se compila desde main los días en que cambia. Algo puede fallar.",
         leavingNightly: "Esta Nightly sigue instalada hasta que Stable la alcance",
+        betaDescription: "Versiones del fork de keefeere/paseo-app, publicadas como beta",
+        leavingBeta:
+          "El fork solo publica betas, así que Stable no tiene actualizaciones para esta versión",
         stable: "Stable",
+        beta: "Beta",
         nightly: "Nightly",
         reportIssue: "Informar de un problema",
         viewChanges: "Ver cambios",

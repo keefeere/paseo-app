@@ -683,7 +683,13 @@ function getUpdateConfirmDialogCopy(t: TFunction, isUpdateReady: boolean) {
 function getReleaseChannelHint(t: TFunction, status: ReleaseChannelStatus): string {
   if (status === "nightly") return t("settings.about.releaseChannel.nightlyDescription");
   if (status === "leavingNightly") return t("settings.about.releaseChannel.leavingNightly");
+  if (status === "beta") return t("settings.about.releaseChannel.betaDescription");
+  if (status === "leavingBeta") return t("settings.about.releaseChannel.leavingBeta");
   return t("settings.about.releaseChannel.description");
+}
+
+function showsNightlyLinks(status: ReleaseChannelStatus): boolean {
+  return status === "nightly" || status === "leavingNightly";
 }
 
 function confirmNightly(t: TFunction): Promise<boolean> {
@@ -736,7 +742,7 @@ function DesktopAppUpdateRow() {
 
   const handleReleaseChannelChange = useCallback(
     (releaseChannel: EffectiveSettings["releaseChannel"]) => {
-      if (releaseChannel === "stable") {
+      if (releaseChannel !== "nightly") {
         void updateSettings({ releaseChannel });
         return;
       }
@@ -752,6 +758,7 @@ function DesktopAppUpdateRow() {
   const releaseChannelOptions = useMemo(
     () => [
       { value: "stable" as const, label: t("settings.about.releaseChannel.stable") },
+      { value: "beta" as const, label: t("settings.about.releaseChannel.beta") },
       { value: "nightly" as const, label: t("settings.about.releaseChannel.nightly") },
     ],
     [t],
@@ -852,7 +859,7 @@ function DesktopAppUpdateRow() {
       <SettingsRow
         label={t("settings.about.releaseChannel.label")}
         hint={getReleaseChannelHint(t, releaseChannelStatus)}
-        links={releaseChannelStatus === "stable" ? undefined : nightlyLinks}
+        links={showsNightlyLinks(releaseChannelStatus) ? nightlyLinks : undefined}
         testID="settings-release-channel"
       >
         <SegmentedControl

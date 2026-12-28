@@ -150,5 +150,8 @@ describe("desktop-updates helpers", () => {
       "leavingNightly",
     );
     expect(resolveReleaseChannelStatus("stable", null)).toBe("stable");
+    expect(resolveReleaseChannelStatus("beta", "0.22.4-beta.901")).toBe("beta");
+    expect(resolveReleaseChannelStatus("beta", "0.22.4")).toBe("beta");
+    expect(resolveReleaseChannelStatus("stable", "0.22.4-beta.901")).toBe("leavingBeta");
   });
 });

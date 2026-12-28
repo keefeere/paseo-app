@@ -747,6 +747,29 @@ describe("loadSettingsFromStorage", () => {
     });
   });
 
+  it("reads the fork Beta channel from desktop settings and migrates a legacy Beta choice", async () => {
+    const desktop = createFakeDesktopBridge({
+      isElectron: true,
+      settings: {
+        releaseChannel: "beta",
+        updates: { mode: "automatic" },
+        notifications: { playSound: true },
+        daemon: { manageBuiltInDaemon: true, keepRunningAfterQuit: false },
+      },
+    });
+    const deps = makeDeps({
+      storage: createInMemoryKeyValueStorage({
+        [APP_SETTINGS_KEY]: JSON.stringify({ releaseChannel: "beta" }),
+      }),
+      desktop,
+    });
+
+    const result = await loadSettingsFromStorage(deps);
+
+    expect(desktop.migrationsApplied).toEqual([{ releaseChannel: "beta" }]);
+    expect(result.releaseChannel).toBe("beta");
+  });
+
   it("does not call the desktop bridge outside Electron", async () => {
     const desktop = createFakeDesktopBridge({ isElectron: false });
     const deps = makeDeps({
