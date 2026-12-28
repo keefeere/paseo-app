@@ -179,14 +179,19 @@ function createOpenSocket() {
   };
 }
 
+interface TestActivity {
+  deviceType: "web" | "mobile";
+  focusedAgentId: string | null;
+  lastActivityAt: Date;
+  appVisible: boolean;
+  appVisibilityChangedAt?: Date;
+  foregroundNotifications?: {
+    preferences: typeof DEFAULT_NOTIFICATION_PREFERENCES;
+    receivedAtMs: number;
+  };
+}
 function createSessionWithActivity(
-  activity: {
-    deviceType: "web" | "mobile";
-    focusedAgentId: string | null;
-    lastActivityAt: Date;
-    appVisible: boolean;
-    appVisibilityChangedAt?: Date;
-  } | null,
+  activity: TestActivity | null,
   subscribed = true,
   supportsAgentWorkspace = true,
 ) {
@@ -201,13 +206,7 @@ function createSessionWithActivity(
 
 function connectClient(
   server: VoiceAssistantWebSocketServer,
-  activity: {
-    deviceType: "web" | "mobile";
-    focusedAgentId: string | null;
-    lastActivityAt: Date;
-    appVisible: boolean;
-    appVisibilityChangedAt?: Date;
-  } | null,
+  activity: TestActivity | null,
   options: { subscribed?: boolean; supportsAgentWorkspace?: boolean } = {},
 ) {
   const ws = createOpenSocket();
@@ -247,6 +246,38 @@ function readAttentionRequiredMessage(ws: ReturnType<typeof createOpenSocket>) {
 describe("VoiceAssistantWebSocketServer notification payloads", () => {
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("selects an idle foreground phone only for enabled attention events", async () => {
+    const { server, pushNotifications } = createServer();
+    const phone = connectClient(server, {
+      deviceType: "mobile",
+      focusedAgentId: null,
+      lastActivityAt: new Date(0),
+      appVisible: true,
+      foregroundNotifications: {
+        preferences: DEFAULT_NOTIFICATION_PREFERENCES,
+        receivedAtMs: Date.now(),
+      },
+    });
+    const attention = asInternals<WebSocketServerInternals>(server);
+    await attention.broadcastAgentAttention({
+      agentId: "agent-1",
+      provider: "claude",
+      reason: "permission",
+      attentionTimestamp: new Date(),
+    });
+    expect(readAttentionRequiredMessage(phone).shouldNotify).toBe(true);
+    expect(pushNotifications.sent).toHaveLength(0);
+    phone.send.mockClear();
+    await attention.broadcastAgentAttention({
+      agentId: "agent-1",
+      provider: "claude",
+      reason: "finished",
+      attentionTimestamp: new Date(),
+    });
+    expect(readAttentionRequiredMessage(phone).shouldNotify).toBe(false);
+    expect(pushNotifications.sent).toHaveLength(1);
   });
 
   it("does not emit attention or include presence without an agent-directory subscription", async () => {

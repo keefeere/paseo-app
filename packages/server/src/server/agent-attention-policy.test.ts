@@ -21,6 +21,38 @@ describe("computeNotificationPlan", () => {
   const staleAtMs = nowMs - PRESENCE_THRESHOLD_MS - 1;
   const presentAtMs = nowMs - PRESENCE_THRESHOLD_MS + 1;
 
+  it("keeps a visible opted-in phone eligible after idle without promoting its activity", () => {
+    const phone = state({
+      lastActivityAtMs: staleAtMs,
+      foregroundNotification: { enabled: true, receivedAtMs: nowMs },
+    });
+    const plan = (...allStates: ClientPresenceState[]) =>
+      computeNotificationPlan({
+        allStates,
+        focusTarget: { kind: "terminal", id: "term" },
+        pushEligible: true,
+        nowMs,
+      });
+    expect(plan(phone)).toMatchObject({ inAppRecipientIndex: 0, shouldPush: false });
+    expect(plan(phone, state({ lastActivityAtMs: presentAtMs }))).toMatchObject({
+      inAppRecipientIndex: 1,
+    });
+    expect(plan({ ...phone, focusedTerminalId: "term" })).toMatchObject({
+      suppressedByFocus: true,
+      shouldPush: false,
+    });
+    for (const override of [
+      { appVisible: false },
+      { foregroundNotification: { enabled: false, receivedAtMs: nowMs } },
+      { foregroundNotification: { enabled: true, receivedAtMs: nowMs - 45001 } },
+    ]) {
+      expect(plan({ ...phone, lastActivityAtMs: nowMs, ...override })).toMatchObject({
+        inAppRecipientIndex: null,
+        shouldPush: true,
+      });
+    }
+  });
+
   it("does not suppress notifications when a focused client is stale", () => {
     const staleFocused = state({
       focusedAgentId: "agent-1",

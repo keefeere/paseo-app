@@ -86,6 +86,7 @@ import type {
   FileExplorerResponse,
   FileVersion,
   FileWriteResult,
+  ClientHeartbeatMessage,
   FetchAgentTimelineResponseMessage,
   AgentForkContextResponseMessage,
   GitSetupOptions,
@@ -3033,6 +3034,7 @@ export class DaemonClientCore {
     lastActivityAt: string;
     appVisible: boolean;
     appVisibilityChangedAt?: string;
+    foregroundNotifications?: ClientHeartbeatMessage["foregroundNotifications"];
   }): void {
     this.sendSessionMessage({
       type: "client_heartbeat",
@@ -3042,6 +3044,12 @@ export class DaemonClientCore {
       lastActivityAt: params.lastActivityAt,
       appVisible: params.appVisible,
       appVisibilityChangedAt: params.appVisibilityChangedAt,
+      // COMPAT(foregroundNotifications): added in fork v0.22.4, remove gate after 2027-06-28 once all hosts accept it.
+      ...(params.deviceType === "mobile" &&
+      params.foregroundNotifications &&
+      this.getLastServerInfoMessage()?.features?.foregroundNotifications === true
+        ? { foregroundNotifications: params.foregroundNotifications }
+        : {}),
     });
   }
 

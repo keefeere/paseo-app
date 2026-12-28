@@ -1720,6 +1720,34 @@ test("waits for the daemon to acknowledge push token revocation", async () => {
   await revocation;
 });
 
+test.each([true, false])("gates foreground heartbeats on host support (%s)", async (supported) => {
+  const mock = createMockTransport();
+  const client = new DaemonClient({
+    url: "ws://test",
+    clientId: "clsk_foreground_notifications",
+    reconnect: { enabled: false },
+    transportFactory: () => mock.transport,
+  });
+  clients.push(client);
+  const connected = client.connect();
+  mock.triggerOpen({ features: supported ? { foregroundNotifications: true } : {} });
+  await connected;
+  const heartbeat = {
+    deviceType: "mobile" as const,
+    focusedAgentId: null,
+    focusedTerminalId: null,
+    lastActivityAt: "2026-01-01T10:00:00Z",
+    appVisible: true,
+  };
+  const foregroundNotifications = { enabled: true, events: { agentFinished: true } };
+  client.sendHeartbeat({ ...heartbeat, foregroundNotifications });
+  expect(parseSentFrame(mock.sent.at(-1))).toEqual({
+    type: "client_heartbeat",
+    ...heartbeat,
+    ...(supported ? { foregroundNotifications } : {}),
+  });
+});
+
 test("registers a push token with or without notification preferences", async () => {
   const mock = createMockTransport();
   const client = new DaemonClient({

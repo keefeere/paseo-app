@@ -50,6 +50,25 @@ test("agent history search has correlated pages and optional filters", () => {
   expect(SessionOutboundMessageSchema.parse(response)).toEqual(response);
 });
 
+test("foreground attention is optional on heartbeats and carries only event switches", () => {
+  const heartbeat = {
+    type: "client_heartbeat",
+    deviceType: "mobile",
+    focusedAgentId: null,
+    focusedTerminalId: null,
+    lastActivityAt: "2026-01-02T03:04:05Z",
+    appVisible: true,
+  };
+  expect(SessionInboundMessageSchema.parse(heartbeat)).toEqual(heartbeat);
+  const foregroundNotifications = { enabled: true, events: { terminalFinished: true } };
+  expect(
+    SessionInboundMessageSchema.parse({
+      ...heartbeat,
+      foregroundNotifications: { ...foregroundNotifications, plugins: { muted: ["plugin"] } },
+    }),
+  ).toEqual({ ...heartbeat, foregroundNotifications });
+});
+
 function workspaceDescriptor(overrides: Record<string, unknown> = {}) {
   return {
     id: "ws-1",

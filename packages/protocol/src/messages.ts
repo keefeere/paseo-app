@@ -3726,6 +3726,10 @@ export const ClientHeartbeatMessageSchema = z.object({
   lastActivityAt: z.string(),
   appVisible: z.boolean(),
   appVisibilityChangedAt: z.string().optional(),
+  foregroundNotifications: NotificationPreferencesSchema.pick({
+    enabled: true,
+    events: true,
+  }).optional(),
 });
 
 export const PingMessageSchema = z.object({
@@ -4623,6 +4627,7 @@ export const ServerInfoStatusPayloadSchema = z
         pushNotificationPreferences: z.boolean().optional(),
         // COMPAT(pushNotificationHidePreviews): added in v0.22.0, remove gate after 2027-06-18.
         pushNotificationHidePreviews: z.boolean().optional(),
+        foregroundNotifications: z.boolean().optional(),
         // COMPAT(plugins): added in v0.3.0, remove gate after 2027-08-07.
         plugins: z.boolean().optional(),
         // COMPAT(pluginManagement): added in v0.4.0, remove gate after 2027-08-14.

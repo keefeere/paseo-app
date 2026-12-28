@@ -23,7 +23,14 @@ import {
   createWorkspaceBaseBranchService,
   type WorkspaceBaseBranchService,
 } from "./session/workspace-base-branch/service.js";
-import type { WorkspaceBaseBranchSetRequest } from "@getpaseo/protocol/messages";
+import type {
+  ClientHeartbeatMessage,
+  WorkspaceBaseBranchSetRequest,
+} from "@getpaseo/protocol/messages";
+import {
+  normalizeNotificationPreferences,
+  type NotificationPreferences,
+} from "@getpaseo/protocol/notification-preferences";
 
 import { searchTimeline } from "./agent/chat-search/index.js";
 import type { BrowserToolsBroker } from "./browser-tools/broker.js";
@@ -872,6 +879,7 @@ interface ClientActivity {
   lastActivityAt: Date;
   appVisible: boolean;
   appVisibilityChangedAt: Date;
+  foregroundNotifications?: { preferences: NotificationPreferences; receivedAtMs: number };
 }
 
 function resolveAgentSubscriptionSnapshotIds(
@@ -6679,14 +6687,7 @@ export class Session {
   /**
    * Handle client heartbeat for activity tracking
    */
-  private handleClientHeartbeat(msg: {
-    deviceType: "web" | "mobile";
-    focusedAgentId: string | null;
-    focusedTerminalId?: string | null;
-    lastActivityAt: string;
-    appVisible: boolean;
-    appVisibilityChangedAt?: string;
-  }): void {
+  private handleClientHeartbeat(msg: ClientHeartbeatMessage): void {
     const focusedTerminalId = msg.focusedTerminalId?.trim() || null;
     const appVisibilityChangedAt = msg.appVisibilityChangedAt
       ? new Date(msg.appVisibilityChangedAt)
@@ -6701,6 +6702,14 @@ export class Session {
       lastActivityAt: new Date(msg.lastActivityAt),
       appVisible: msg.appVisible,
       appVisibilityChangedAt,
+      ...(msg.deviceType === "mobile" && msg.foregroundNotifications
+        ? {
+            foregroundNotifications: {
+              preferences: normalizeNotificationPreferences(msg.foregroundNotifications),
+              receivedAtMs: Date.now(),
+            },
+          }
+        : {}),
     };
     if (
       previousFocusedAgentId !== msg.focusedAgentId ||
