@@ -78,6 +78,17 @@ export const CONTROL_HEIGHTS = {
   md: bySizing(CONTROL_SIZES.md),
 } satisfies Record<ControlSize, LayoutValue>;
 
+/**
+ * A control height that follows interface airiness: the pointer size reads `theme.uiRow`, the
+ * touch size stays fixed. Like `CONTROL_HEIGHTS`, a plain scalar on touch-primary devices.
+ */
+export function airyControlHeight(theme: Theme, size: ControlSize): LayoutValue {
+  return bySizing({
+    touch: CONTROL_SIZES[size].touch,
+    pointer: size === "sm" ? theme.uiRow.controlSm : theme.uiRow.controlMd,
+  });
+}
+
 /** A framed control in a header row, such as a split button. Touch-sized it is an `sm` control. */
 export const HEADER_CONTROL_HEIGHT = bySizing({
   touch: CONTROL_SIZES.sm.touch,
@@ -425,9 +436,8 @@ export function createControlGeometry(theme: Theme) {
   const controlBorderWidth = theme.borderWidth[1];
   const fieldTextSmLineHeight = fieldLineHeight(theme.fontSize.sm);
   const fieldTextMdLineHeight = fieldLineHeight(theme.fontSize.base);
-  // Touch layouts keep their target sizes; pointer controls follow interface airiness.
-  const controlSmHeight: LayoutValue = { xs: CONTROL_SIZES.sm.touch, md: theme.uiRow.controlSm };
-  const controlMdHeight: LayoutValue = { xs: CONTROL_SIZES.md.touch, md: theme.uiRow.controlMd };
+  const controlSmHeight = airyControlHeight(theme, "sm");
+  const controlMdHeight = airyControlHeight(theme, "md");
   const fieldControlSm = {
     minHeight: controlSmHeight,
     paddingHorizontal: theme.spacing[2],

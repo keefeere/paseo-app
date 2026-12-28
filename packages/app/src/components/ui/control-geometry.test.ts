@@ -32,6 +32,7 @@ import {
 import type { Theme } from "@/styles/theme";
 
 const theme = {
+  uiRow: { tightHeight: 28, controlSm: 28, controlMd: 32 },
   borderRadius: {
     md: 6,
     lg: 8,

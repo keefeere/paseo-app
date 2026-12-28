@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { MENU_ITEM_HEIGHT } from "@/components/ui/menu/menu-geometry";
+import { airyMenuItemHeight } from "@/components/ui/menu/menu-geometry";
 import { openExternalUrl } from "@/utils/open-external-url";
 import { openServiceUrl } from "@/utils/open-service-url";
 import { stripUrlProtocol, type WorkspaceScriptLinkTarget } from "@/utils/workspace-script-links";
@@ -758,10 +758,7 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     gap: theme.spacing[2],
     paddingHorizontal: theme.spacing[3],
-    minHeight: {
-      xs: typeof MENU_ITEM_HEIGHT === "number" ? MENU_ITEM_HEIGHT : MENU_ITEM_HEIGHT.xs,
-      md: theme.uiRow.tightHeight,
-    },
+    minHeight: airyMenuItemHeight(theme),
   },
   scriptName: {
     fontSize: theme.fontSize.base,

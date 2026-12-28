@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { StyleProp, TextStyle, ViewStyle } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import {
-  CONTROL_HEIGHTS,
+  airyControlHeight,
   createCardRowGeometry,
   mapLayout,
   TOUCH_TARGET,
@@ -98,13 +98,7 @@ const styles = StyleSheet.create((theme) => ({
   // trailing button line up.
   nestedRow: {
     paddingVertical: theme.spacing[2],
-    minHeight: mapLayout(
-      {
-        xs: typeof CONTROL_HEIGHTS.sm === "number" ? CONTROL_HEIGHTS.sm : CONTROL_HEIGHTS.sm.xs,
-        md: theme.uiRow.controlSm,
-      },
-      (height) => height + theme.spacing[2] * 2,
-    ),
+    minHeight: mapLayout(airyControlHeight(theme, "sm"), (height) => height + theme.spacing[2] * 2),
   },
   // A list row is a touch target tall on every input; a switch still fits inside its padding.
   listRow: {

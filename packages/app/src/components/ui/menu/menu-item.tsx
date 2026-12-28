@@ -25,7 +25,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { isWeb } from "@/constants/platform";
 import type { Theme } from "@/styles/theme";
 import { MenuDepthProvider, useMenuContext } from "./menu-context";
-import { MENU_ITEM_HEIGHT } from "./menu-geometry";
+import { airyMenuItemHeight } from "./menu-geometry";
 
 const ThemedCheck = withUnistyles(Check);
 const ThemedCheckCircle = withUnistyles(CheckCircle);
@@ -560,10 +560,7 @@ const styles = StyleSheet.create((theme) => ({
   item: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: {
-      xs: typeof MENU_ITEM_HEIGHT === "number" ? MENU_ITEM_HEIGHT : MENU_ITEM_HEIGHT.xs,
-      md: theme.uiRow.tightHeight,
-    },
+    minHeight: airyMenuItemHeight(theme),
     gap: theme.spacing[2],
     marginHorizontal: theme.spacing[1],
     paddingHorizontal: theme.spacing[2],
@@ -579,10 +576,7 @@ const styles = StyleSheet.create((theme) => ({
   field: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: {
-      xs: typeof MENU_ITEM_HEIGHT === "number" ? MENU_ITEM_HEIGHT : MENU_ITEM_HEIGHT.xs,
-      md: theme.uiRow.tightHeight,
-    },
+    minHeight: airyMenuItemHeight(theme),
     marginHorizontal: theme.spacing[1],
     paddingHorizontal: theme.spacing[2],
     paddingVertical: theme.spacing[1],
