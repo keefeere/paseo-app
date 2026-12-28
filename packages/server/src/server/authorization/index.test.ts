@@ -37,6 +37,24 @@ function outboundMessage(type: SessionOutboundMessage["type"]): SessionOutboundM
 }
 
 describe("SessionAuthorization", () => {
+  test("history search requires workspace.read in both directions", () => {
+    for (const authorization of [
+      new SessionAuthorization(["workspace.read"]),
+      new SessionAuthorization(["daemon.read", "workspace.write"]),
+    ]) {
+      const allowed = authorization.allowsInbound(inboundMessage("fetch_agent_timeline_request"));
+      expect(authorization.allowsInbound(inboundMessage("agent.history.search.request"))).toBe(
+        allowed,
+      );
+      expect(authorization.allowsOutbound(outboundMessage("agent.history.search.update"))).toBe(
+        allowed,
+      );
+      expect(authorization.allowsOutbound(outboundMessage("agent.history.search.response"))).toBe(
+        allowed,
+      );
+    }
+  });
+
   test("owner authority covers every session operation", () => {
     const authorization = new SessionAuthorization(OWNER_PERMISSIONS);
 

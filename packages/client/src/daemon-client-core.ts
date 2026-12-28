@@ -1028,6 +1028,19 @@ export interface FetchAgentTimelineOptions {
   timeout?: number;
 }
 
+export type AgentHistorySearchOptions = Omit<
+  Extract<SessionInboundMessage, { type: "agent.history.search.request" }>,
+  "type" | "requestId"
+> & { requestId?: string };
+export type AgentHistorySearchHit = Extract<
+  SessionOutboundMessage,
+  { type: "agent.history.search.update" }
+>["payload"]["hits"][number];
+export type AgentHistorySearchPayload = Extract<
+  SessionOutboundMessage,
+  { type: "agent.history.search.response" }
+>["payload"] & { hits: AgentHistorySearchHit[] };
+
 export interface AgentTimelineSearchOptions {
   agentId: string;
   query: string;
@@ -4671,6 +4684,44 @@ export class DaemonClientCore {
       responseType: "agent.timeline.append.response",
     });
     return { seq: payload.seq, epoch: payload.epoch };
+  }
+
+  async searchAgentHistory(
+    options: AgentHistorySearchOptions,
+    onHits?: (hits: AgentHistorySearchHit[]) => void,
+  ): Promise<AgentHistorySearchPayload> {
+    const features = this.getLastServerInfoMessage()?.features;
+    if (features?.agentHistorySearch !== true || features.agentHistoryMessageSearch !== true)
+      throw new Error("Update the host to search chat history.");
+    const requestId = this.createRequestId(options.requestId);
+    const hits: AgentHistorySearchHit[] = [];
+    let active = true;
+    const unsubscribe = this.subscribeRawMessages((message) => {
+      if (!active) return;
+      if (
+        (message.type === "agent.history.search.response" || message.type === "rpc_error") &&
+        message.payload.requestId === requestId
+      ) {
+        active = false;
+        return;
+      }
+      if (message.type !== "agent.history.search.update" || message.payload.requestId !== requestId)
+        return;
+      hits.push(...message.payload.hits);
+      onHits?.(message.payload.hits);
+    });
+    try {
+      const payload = await this.sendCorrelatedSessionRequest({
+        requestId,
+        message: { ...options, type: "agent.history.search.request", requestId },
+        responseType: "agent.history.search.response",
+      });
+      if (payload.error !== null) throw new Error(payload.error);
+      return { ...payload, hits };
+    } finally {
+      active = false;
+      unsubscribe();
+    }
   }
 
   async searchAgentTimeline({

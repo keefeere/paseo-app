@@ -2371,6 +2371,19 @@ export const FetchAgentTimelineRequestMessageSchema = z.object({
   mergeWindow: z.boolean().optional(),
 });
 
+export const AgentHistorySearchRequestMessageSchema = z.object({
+  type: z.literal("agent.history.search.request"),
+  requestId: z.string(),
+  query: z.string().min(1).max(512),
+  mode: z.enum(["literal", "words"]).optional(),
+  cwd: z.string().optional(),
+  agentIds: z.array(z.string()).optional(),
+  includeArchived: z.boolean().optional(),
+  limit: z.number().int().positive().max(200).optional(),
+  cursor: z.string().optional(),
+});
+export type AgentHistorySearchRequest = z.infer<typeof AgentHistorySearchRequestMessageSchema>;
+
 export const AgentTimelineSearchRequestMessageSchema = z.object({
   type: z.literal("agent.timeline.search.request"),
   agentId: z.string(),
@@ -4212,6 +4225,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   RestartServerRequestMessageSchema,
   DaemonUpdateRequestMessageSchema,
   FetchAgentTimelineRequestMessageSchema,
+  AgentHistorySearchRequestMessageSchema,
   AgentTimelineSearchRequestMessageSchema,
   AgentTimelineListPromptsRequestMessageSchema,
   ProviderSubagentListRequestMessageSchema,
@@ -4681,6 +4695,8 @@ export const ServerInfoStatusPayloadSchema = z
         agentTimelinePromptIndex: z.boolean().optional(),
         // COMPAT(agentHistorySearch): added in v0.3.0, remove gate after 2027-02-07.
         agentHistorySearch: z.boolean().optional(),
+        // agentHistorySearch alone means fetch_agent_history_request, not transcript search.
+        agentHistoryMessageSearch: z.boolean().optional(),
         // COMPAT(checkoutRefresh): added in v0.1.86, remove gate after 2026-11-29.
         checkoutRefresh: z.boolean().optional(),
         // COMPAT(workspaceMultiplicity): added in v0.1.97, drop the gate when floor >= v0.1.97
@@ -5865,6 +5881,32 @@ export const AgentTimelineRewindMessageSchema = z.object({
     epoch: z.string(),
     seq: z.number().int().nonnegative(),
     retireFromSeq: z.number().int().nonnegative(),
+  }),
+});
+
+export const AgentHistorySearchHitSchema = z.object({
+  agentId: z.string(),
+  epoch: z.string(),
+  seq: z.number().int().nonnegative(),
+  role: z.enum(["user", "assistant"]),
+  count: z.number().int().positive(),
+  terms: z.array(z.string()),
+  snippet: z.string(),
+  timestamp: z.string(),
+});
+export type AgentHistorySearchHit = z.infer<typeof AgentHistorySearchHitSchema>;
+
+export const AgentHistorySearchUpdateMessageSchema = z.object({
+  type: z.literal("agent.history.search.update"),
+  payload: z.object({ requestId: z.string(), hits: z.array(AgentHistorySearchHitSchema) }),
+});
+export const AgentHistorySearchResponseMessageSchema = z.object({
+  type: z.literal("agent.history.search.response"),
+  payload: z.object({
+    requestId: z.string(),
+    partial: z.boolean(),
+    nextCursor: z.string().nullable(),
+    error: z.string().nullable(),
   }),
 });
 
@@ -8732,6 +8774,8 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   FetchAgentTimelineResponseMessageSchema,
   AgentTimelineReplacementMessageSchema,
   AgentTimelineRewindMessageSchema,
+  AgentHistorySearchUpdateMessageSchema,
+  AgentHistorySearchResponseMessageSchema,
   AgentTimelineSearchResponseMessageSchema,
   AgentTimelineListPromptsResponseMessageSchema,
   ProviderSubagentListResponseMessageSchema,

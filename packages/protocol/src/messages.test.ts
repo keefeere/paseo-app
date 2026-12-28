@@ -16,6 +16,40 @@ import {
   WorkspaceProjectDescriptorPayloadSchema,
 } from "./messages.js";
 
+test("agent history search has correlated pages and optional filters", () => {
+  const request = { type: "agent.history.search.request", requestId: "s", query: "який" };
+  expect(SessionInboundMessageSchema.parse(request)).toEqual(request);
+  expect(
+    SessionInboundMessageSchema.safeParse({
+      ...request,
+      mode: "words",
+      cwd: "/repo",
+      agentIds: ["a"],
+      includeArchived: true,
+      limit: 10,
+      cursor: "42",
+    }).success,
+  ).toBe(true);
+  expect(SessionInboundMessageSchema.safeParse({ ...request, mode: "fuzzy" }).success).toBe(false);
+  const hit = {
+    agentId: "a",
+    epoch: "e",
+    seq: 2,
+    role: "assistant",
+    count: 1,
+    terms: ["яка"],
+    snippet: "яка",
+    timestamp: "2026-01-01T00:00:00Z",
+  };
+  const update = { type: "agent.history.search.update", payload: { requestId: "s", hits: [hit] } };
+  expect(SessionOutboundMessageSchema.parse(update)).toEqual(update);
+  const response = {
+    type: "agent.history.search.response",
+    payload: { requestId: "s", partial: false, nextCursor: null, error: null },
+  };
+  expect(SessionOutboundMessageSchema.parse(response)).toEqual(response);
+});
+
 function workspaceDescriptor(overrides: Record<string, unknown> = {}) {
   return {
     id: "ws-1",
