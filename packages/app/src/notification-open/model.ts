@@ -5,6 +5,20 @@ import type { NotificationOpenSource, NotificationTap } from "./source";
 
 export const WEB_NOTIFICATION_CLICK_EVENT = "paseo:web-notification-click";
 
+export const LOCAL_ATTENTION_KEY = "paseoLocalForegroundBanner";
+
+// Immediate iOS notifications can have a nil trigger or Expo's "unknown" type.
+// A remote push must remain silent even if its data contains the same key.
+export function shouldPresentLocalAttention(trigger: unknown, data: unknown): boolean {
+  return (
+    (trigger == null ||
+      (typeof trigger === "object" && Reflect.get(trigger, "type") === "unknown")) &&
+    typeof data === "object" &&
+    data !== null &&
+    Reflect.get(data, LOCAL_ATTENTION_KEY) === true
+  );
+}
+
 export type NotificationOpenTarget =
   | { kind: "agent"; serverId: string; agentId: string }
   | { kind: "terminal"; serverId: string; workspaceId: string; terminalId: string }

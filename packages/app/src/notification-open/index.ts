@@ -1,4 +1,5 @@
 export {
+  LOCAL_ATTENTION_KEY,
   createNotificationOpenRouter,
   parseNotificationOpenTarget,
   WEB_NOTIFICATION_CLICK_EVENT,

@@ -6,6 +6,9 @@ import { observeOpenWorkspaceAgentIds } from "@/stores/workspace-layout-store";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useClientActivity } from "@/hooks/use-client-activity";
+import { APP_SETTINGS_QUERY_KEY, type AppSettings } from "@/hooks/use-settings/storage";
+import { createForegroundAttention } from "./foreground-attention";
+import { localAttention } from "./local-attention";
 import { useAppVisible } from "@/hooks/use-app-visible";
 import { startPushNotifications } from "@/push-notifications";
 import {
@@ -190,6 +193,7 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
     client,
     focusedAgentId,
     focusedTerminalId,
+    foregroundSettings: localAttention ? queryClient : undefined,
   });
   useEffect(
     () => startPushNotifications({ client, serverId, queryClient }),
@@ -394,6 +398,36 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
 
   // Daemon message handlers - directly update Zustand store
   useEffect(() => {
+    const foreground = localAttention
+      ? createForegroundAttention({
+          serverId,
+          local: localAttention,
+          canPresent: () =>
+            AppState.currentState === "active" &&
+            client.isConnected &&
+            getHostRuntimeStore().getClient(serverId) === client,
+          getSession: () => useSessionStore.getState().sessions[serverId],
+          getPreferences: () =>
+            queryClient.getQueryData<AppSettings>(APP_SETTINGS_QUERY_KEY)?.notifications,
+          getHostLabel: () =>
+            getHostRuntimeStore()
+              .getHosts()
+              .find((host) => host.serverId === serverId)?.label,
+          label: (key) => t(`settings.notifications.events.${key}.label`),
+          show: toast.show,
+          seen: attentionNotifiedRef.current,
+        })
+      : null;
+    const visibility =
+      foreground &&
+      AppState.addEventListener("change", (state) => {
+        if (state !== "active") foreground.dismissCurrent();
+      });
+    const connection =
+      foreground &&
+      client.subscribeConnectionStatus((state) => {
+        if (state.status !== "connected") foreground.dismissCurrent();
+      });
     const feeds = client.observeEvents(
       [
         "agent_attention_required",
@@ -419,9 +453,10 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
 
     const unsubAgentAttention = onFeed("agent_attention_required", (message) => {
       if (message.type !== "agent_attention_required") return;
-      const notification = message.payload;
-      if (notification.shouldNotify) {
-        notifyAgentAttention(notification);
+      if (foreground) {
+        void foreground.present(message);
+      } else if (message.payload.shouldNotify) {
+        notifyAgentAttention(message.payload);
       }
     });
 
@@ -574,6 +609,10 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
       if (message.type !== "terminal_attention_required") {
         return;
       }
+      if (foreground) {
+        void foreground.present(message);
+        return;
+      }
       deliverTerminalAttentionOsNotification({
         serverId,
         payload: message.payload,
@@ -583,6 +622,9 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
     });
 
     return () => {
+      visibility?.remove();
+      connection?.();
+      foreground?.dismissCurrent();
       void feeds
         .release()
         .catch((error) => console.warn("[Session] Failed to release feeds", error));
@@ -610,6 +652,7 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
     setAgents,
     setPendingPermissions,
     notifyAgentAttention,
+    t,
     updateSessionServerInfo,
     toast,
     voiceRuntime,

@@ -65,8 +65,16 @@ read by Expo arrives under `userInfo.body`; simulator payloads must match:
 An Android FCM launch intent needs `google.message_id` and a JSON `body` extra.
 An arbitrary Activity launch with data extras does not exercise Expo's FCM path.
 
-Foreground pushes remain in Notification Center without a banner or sound.
-This preserves notifications sent with stale presence information.
+Foreground remote pushes remain silent in Notification Center. Only tagged,
+immediate local iOS notifications request a banner and sound. An active iPhone
+uses the daemon's selected agent or terminal event without needing an APNs
+token. If permission or scheduling fails, show a toast. Keep the existing tap
+router and strip previews when the device requests it.
+
+On a host advertising `foregroundNotifications`, iOS includes the event switches
+in its heartbeat. A fresh heartbeat keeps an idle but visible phone eligible;
+only real activity ranks it against other clients. Older hosts use the existing
+activity window. This does not enable background delivery.
 
 Native clients have no DOM events, so presence comes from `@/hooks/native-user-activity`: touches on the root `GestureHandlerRootView` and edits in the native `EditingTextInput` refresh `lastActivityAt`. Touches inside a native `Modal` open a separate window and do not reach the root.
 

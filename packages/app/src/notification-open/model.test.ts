@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createNotificationOpenRouter, parseNotificationOpenTarget } from "./model";
+import {
+  createNotificationOpenRouter,
+  parseNotificationOpenTarget,
+  shouldPresentLocalAttention,
+  LOCAL_ATTENTION_KEY,
+} from "./model";
 import type { NotificationOpenSource, NotificationTap } from "./source";
 
 class FakeSource implements NotificationOpenSource {
@@ -33,6 +38,27 @@ async function flush() {
 }
 
 describe("notification open", () => {
+  it("presents only tagged immediate local notifications, including Expo's unknown iOS trigger", () => {
+    const data = {
+      serverId: "host",
+      workspaceId: "ws",
+      terminalId: "t",
+      [LOCAL_ATTENTION_KEY]: true,
+    };
+    expect(shouldPresentLocalAttention({ type: "unknown" }, data)).toBe(true);
+    expect(shouldPresentLocalAttention(undefined, data)).toBe(true);
+    expect(shouldPresentLocalAttention({ type: "push" }, data)).toBe(false);
+    expect(shouldPresentLocalAttention({ type: "unknown" }, {})).toBe(false);
+    expect(parseNotificationOpenTarget(data)).toEqual({
+      kind: "terminal",
+      serverId: "host",
+      workspaceId: "ws",
+      terminalId: "t",
+    });
+    expect(
+      parseNotificationOpenTarget({ serverId: "host", agentId: "a", [LOCAL_ATTENTION_KEY]: true }),
+    ).toEqual({ kind: "agent", serverId: "host", agentId: "a" });
+  });
   it.each([
     [undefined, null],
     [null, null],

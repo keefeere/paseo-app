@@ -1,4 +1,6 @@
 import * as Notifications from "expo-notifications";
+import { Platform } from "react-native";
+import { shouldPresentLocalAttention } from "./model";
 import type { NotificationOpenSource, NotificationTap } from "./source";
 
 function toTap(response: Notifications.NotificationResponse): NotificationTap {
@@ -10,13 +12,17 @@ function toTap(response: Notifications.NotificationResponse): NotificationTap {
 
 export function createNotificationOpenSource(): NotificationOpenSource {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowAlert: false,
-      shouldShowBanner: false,
-      shouldShowList: true,
-      shouldPlaySound: false,
-      shouldSetBadge: false,
-    }),
+    handleNotification: async ({ request }) => {
+      const banner =
+        Platform.OS === "ios" && shouldPresentLocalAttention(request.trigger, request.content.data);
+      return {
+        shouldShowAlert: banner,
+        shouldShowBanner: banner,
+        shouldShowList: true,
+        shouldPlaySound: banner,
+        shouldSetBadge: false,
+      };
+    },
   });
   return {
     subscribe(onTap) {

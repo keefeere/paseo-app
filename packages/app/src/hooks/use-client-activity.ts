@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
+import type { QueryClient } from "@tanstack/react-query";
+import { APP_SETTINGS_QUERY_KEY, type AppSettings } from "./use-settings/storage";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { getIsElectron, isWeb, isNative } from "@/constants/platform";
 import { readDesktopSystemIdleTimeMs } from "@/desktop/electron/idle";
@@ -17,6 +19,7 @@ interface ClientActivityOptions {
   focusedAgentId: string | null;
   focusedTerminalId: string | null;
   onAppResumed?: (awayMs: number) => void;
+  foregroundSettings?: QueryClient;
 }
 
 /**
@@ -29,11 +32,14 @@ export function useClientActivity({
   client,
   focusedAgentId,
   focusedTerminalId,
+  foregroundSettings,
   onAppResumed,
 }: ClientActivityOptions): void {
   const onAppResumedRef = useRef(onAppResumed);
   onAppResumedRef.current = onAppResumed;
 
+  const settingsRef = useRef(foregroundSettings);
+  settingsRef.current = foregroundSettings;
   const clientRef = useRef(client);
   clientRef.current = client;
 
@@ -45,6 +51,13 @@ export function useClientActivity({
           return clientRef.current.isConnected;
         },
         sendHeartbeat(payload) {
+          if (settingsRef.current) {
+            const prefs =
+              settingsRef.current.getQueryData<AppSettings>(APP_SETTINGS_QUERY_KEY)?.notifications;
+            payload.foregroundNotifications = prefs
+              ? { enabled: prefs.enabled, events: prefs.events }
+              : { enabled: false };
+          }
           clientRef.current.sendHeartbeat(payload);
         },
       },
@@ -57,6 +70,20 @@ export function useClientActivity({
     });
   }
   const tracker = trackerRef.current;
+
+  useEffect(() => {
+    if (!foregroundSettings) return;
+    const read = () =>
+      foregroundSettings.getQueryData<AppSettings>(APP_SETTINGS_QUERY_KEY)?.notifications;
+    let previous = read();
+    return foregroundSettings.getQueryCache().subscribe(({ query }) => {
+      if (query.queryKey[0] !== APP_SETTINGS_QUERY_KEY[0]) return;
+      const next = read();
+      if (previous === next) return;
+      previous = next;
+      tracker.sendHeartbeat();
+    });
+  }, [foregroundSettings, tracker]);
 
   // Track app visibility via AppState (native).
   useEffect(() => {

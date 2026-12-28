@@ -2,6 +2,8 @@
  * @vitest-environment jsdom
  */
 import { renderHook } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
+import { APP_SETTINGS_QUERY_KEY, DEFAULT_CLIENT_SETTINGS } from "./use-settings/storage";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HeartbeatPayload } from "./client-activity-tracker";
@@ -53,6 +55,31 @@ describe("useClientActivity on native", () => {
       focusedAgentId: "agent-1",
       lastActivityAt: new Date(START_MS + READING_WITHOUT_NAVIGATING_MS).toISOString(),
     });
+  });
+
+  it("sends only opted-in event preferences and refreshes them without faking user activity", () => {
+    const { client, heartbeats } = createConnectedClient();
+    const settings = new QueryClient();
+    const { unmount } = renderHook(() =>
+      useClientActivity({
+        client,
+        focusedAgentId: null,
+        focusedTerminalId: null,
+        foregroundSettings: settings,
+      }),
+    );
+    expect(heartbeats.at(-1)?.foregroundNotifications).toEqual({ enabled: false });
+    vi.advanceTimersByTime(READING_WITHOUT_NAVIGATING_MS);
+    settings.setQueryData(APP_SETTINGS_QUERY_KEY, DEFAULT_CLIENT_SETTINGS);
+    expect(heartbeats.at(-1)?.foregroundNotifications).toEqual({
+      enabled: true,
+      events: DEFAULT_CLIENT_SETTINGS.notifications.events,
+    });
+    expect(heartbeats.at(-1)?.lastActivityAt).toBe(new Date(START_MS).toISOString());
+    unmount();
+    const count = heartbeats.length;
+    settings.clear();
+    expect(heartbeats).toHaveLength(count);
   });
 
   it("stops reporting activity for a session after it unmounts", () => {
