@@ -72,6 +72,72 @@ function createMinimalDeps(
 }
 
 describe("Paseo Tool Registry grouping, scope, and permission metadata", () => {
+  test("history search follows workspace.read, disabledTools and caller directory restrictions", async () => {
+    const base = createMinimalDeps({ callerAgentId: "agent-1" });
+    const calls: Parameters<AgentManager["searchAgentHistory"]>[0][] = [];
+    base.agentManager.searchAgentHistory = async (input) => {
+      calls.push(input);
+      return { hits: [], nextCursor: null, partial: false };
+    };
+    const agent = createPaseoToolCatalog(base);
+    expect(agent.getTool("search_messages")).toMatchObject({
+      permission: "workspace.read",
+      scope: "both",
+    });
+    await agent.executeTool("search_messages", {
+      query: "який",
+      mode: "words",
+      limit: 2,
+      sinceHours: 1,
+    });
+    expect(calls[0]).toMatchObject({
+      query: "який",
+      mode: "words",
+      cwd: "/tmp/repo",
+      limit: 2,
+      since: expect.any(Number),
+    });
+    const locked = createPaseoToolCatalog({
+      ...base,
+      resolveCallerContext: () => ({ lockedCwd: "/tmp/repo" }),
+    });
+    await locked.executeTool("search_messages", {
+      query: "key",
+      agentId: "other",
+      cwd: "/outside",
+    });
+    expect(calls[1]).toMatchObject({ agentIds: ["other"], cwd: "/tmp/repo" });
+    const disabled = createPaseoToolCatalog({
+      ...base,
+      paseoToolPolicy: { disabledTools: ["search_messages"] },
+    });
+    expect(disabled.getTool("search_messages")).toBeUndefined();
+    await expect(disabled.executeTool("search_messages", { query: "key" })).rejects.toThrow(
+      "not found",
+    );
+    const denied = createPaseoToolCatalog({
+      ...base,
+      callerAgentId: undefined,
+      allowedPermissions: new Set(["daemon.read"]),
+    });
+    expect(denied.getTool("search_messages")).toBeUndefined();
+    const reader = createPaseoToolCatalog({
+      ...base,
+      callerAgentId: undefined,
+      allowedPermissions: new Set(["workspace.read"]),
+    });
+    const result = await reader.executeTool("search_messages", {
+      query: "key",
+      includeArchived: true,
+    });
+    expect(result.structuredContent).toEqual({ hits: [], partial: false });
+    expect(calls[2]?.cwd).toBeUndefined();
+    expect(calls[2]?.includeArchived).toBe(true);
+    await expect(
+      reader.executeTool("search_messages", { query: "key", limit: 0 }),
+    ).rejects.toThrow();
+  });
+
   test("every registered tool declares a valid group, scope, and semantic permission", () => {
     const validPermissions = new Set<string>(DAEMON_PERMISSIONS);
     const catalog = createPaseoToolCatalog(

@@ -45,6 +45,8 @@ import {
 import { featuresFromControls } from "@getpaseo/protocol/option-controls";
 import {
   AgentFeatureSchema,
+  AgentHistorySearchHitSchema,
+  AgentHistorySearchRequestMessageSchema,
   AgentPermissionRequestPayloadSchema,
   AgentPermissionResponseSchema,
   AgentSnapshotPayloadSchema,
@@ -4174,6 +4176,50 @@ function createToolCatalog(
           modes: summary.modes,
           selectedModel: selectedModel ?? null,
           features: featuresFromControls({ controls, options: effectiveOptions }),
+        }),
+      };
+    },
+  );
+
+  registerTool(
+    "search_messages",
+    {
+      title: "Search messages",
+      description:
+        "Search user and assistant messages on this host. Literal by default; words matches inflected terms in any order. Agent calls default to their working directory.",
+      inputSchema: {
+        query: AgentHistorySearchRequestMessageSchema.shape.query,
+        mode: AgentHistorySearchRequestMessageSchema.shape.mode,
+        agentId: z
+          .string()
+          .min(1)
+          .optional()
+          .describe("Exact agent ID within the selected directory."),
+        cwd: z.string().trim().min(1).optional(),
+        includeArchived: z.boolean().optional(),
+        sinceHours: z.number().positive().optional(),
+        limit: z.number().int().positive().max(100).optional(),
+      },
+      outputSchema: {
+        hits: z.array(AgentHistorySearchHitSchema),
+        partial: z.boolean(),
+      },
+    },
+    async ({ query, mode, agentId, cwd, includeArchived, sinceHours, limit }) => {
+      const result = await agentManager.searchAgentHistory({
+        query,
+        mode,
+        agentIds: agentId ? [agentId] : undefined,
+        cwd: callerAgentId || cwd ? resolveScopedCwd(cwd) : undefined,
+        includeArchived,
+        since: sinceHours === undefined ? undefined : Date.now() - sinceHours * 3600000,
+        limit: limit ?? 20,
+      });
+      return {
+        content: [],
+        structuredContent: ensureValidJson({
+          hits: result.hits,
+          partial: result.partial || result.nextCursor !== null,
         }),
       };
     },

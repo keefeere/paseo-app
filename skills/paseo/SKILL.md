@@ -98,6 +98,8 @@ Agent-scoped `create_agent` defaults `subscribe` to `true` when attached (`detac
 
 **`list_agents`** — list compact agent rows across the host (up to `limit`, default `20`, max `100`, with `totalCount` and `hasMore`). Filter by `query`, `workspaceId`, `cwd` (expands `~`), `statuses`, `labels`, `includeArchived`, or `includeBackground`. Omitting `cwd` searches the whole host, and `sinceHours` is removed.
 
+**`search_messages`** — search transcript text on this host, not agent titles. See the `paseo-search` skill for matching and scope.
+
 **`archive_agent`** — `{ agentId }`. Interrupts if running, removes from active list.
 
 ### Agent delegation

@@ -71,6 +71,7 @@ export const BUILTIN_TOOL_METADATA = {
     permission: "workspace.read",
   },
   get_agent_status: { group: "orchestration", scope: "both", permission: "workspace.read" },
+  search_messages: { group: "orchestration", scope: "both", permission: "workspace.read" },
   get_agent_activity: { group: "orchestration", scope: "both", permission: "workspace.read" },
   list_agents: { group: "orchestration", scope: "both", permission: "workspace.read" },
   cancel_agent: { group: "orchestration", scope: "both", permission: "workspace.write" },

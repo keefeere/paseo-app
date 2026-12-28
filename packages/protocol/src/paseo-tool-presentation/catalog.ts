@@ -185,6 +185,14 @@ export const PASEO_TOOL_CATALOG = {
     context: targetAgent(),
     detail: { inputOrder: ["agentId"] },
   },
+  search_messages: {
+    label: "Search messages",
+    completedLabel: "Searched messages",
+    context: field("query", "cwd"),
+    detail: {
+      inputOrder: ["query", "mode", "agentId", "cwd", "includeArchived", "sinceHours", "limit"],
+    },
+  },
   get_agent_activity: {
     label: "Read agent activity",
     completedLabel: "Read agent activity",
