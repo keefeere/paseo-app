@@ -398,6 +398,7 @@ test("a Nightly desktop dispatch builds every platform without creating or final
     nightly_version: NIGHTLY_VERSION,
   };
   const github = {
+    repository: "getpaseo/paseo",
     event_name: "workflow_dispatch",
     ref: "refs/heads/main",
     ref_name: "main",
@@ -422,6 +423,31 @@ test("a Nightly desktop dispatch builds every platform without creating or final
     ),
     [],
   );
+});
+
+test("the fork releases desktop for Linux and builds macOS or Windows only when dispatched for it", () => {
+  const path = ".github/workflows/desktop-release.yml";
+  const repository = "keefeere/paseo-app";
+  const needs = { "create-release": { result: "success" } };
+  const tag = "v0.22.4-beta.1";
+  assert.deepEqual(
+    runningJobs(path, {
+      github: { repository, event_name: "push", ref: `refs/tags/${tag}`, ref_name: tag },
+      needs,
+    }),
+    ["create-release", "publish-linux", "finalize-rollout"],
+  );
+  for (const platform of ["all", "linux", "macos", "windows"]) {
+    const inputs = { tag, publish: "true", platform, rollout_hours: "0" };
+    const jobs = runningJobs(path, {
+      github: { repository, event_name: "workflow_dispatch", ref_name: "main", event: { inputs } },
+      inputs,
+      needs,
+    });
+    assert.ok(jobs.includes("create-release"), `${platform} dispatch creates the draft release`);
+    assert.equal(jobs.includes("publish-macos"), platform === "macos", `${platform} dispatch`);
+    assert.equal(jobs.includes("publish-windows"), platform === "windows", `${platform} dispatch`);
+  }
 });
 
 test("a Nightly npm dispatch runs the publish job", () => {

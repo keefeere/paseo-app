@@ -61,12 +61,13 @@ env:
   # A Nightly build only produces workflow artifacts. The Nightly workflow owns its release.
   SHOULD_PUBLISH: ${{ github.event_name != 'workflow_dispatch' || (github.event.inputs.publish != 'false' && !github.event.inputs.nightly_version) }}
   NIGHTLY_VERSION: ${{ github.event.inputs.nightly_version }}
-  ROLLOUT_HOURS: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.rollout_hours || '18' }}
+  # Fork: a tag push admits every fork user at once; a manual run keeps the input default.
+  ROLLOUT_HOURS: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.rollout_hours || '0' }}
   DESKTOP_PACKAGE_PATH: "packages/desktop"
 
 jobs:
   create-release:
-    if: ${{ (github.event_name == 'push' && !startsWith(github.ref_name, 'desktop-macos-v') && !startsWith(github.ref_name, 'desktop-linux-v') && !startsWith(github.ref_name, 'desktop-windows-v')) || (github.event_name == 'workflow_dispatch' && github.event.inputs.platform == 'all' && github.event.inputs.publish != 'false' && !github.event.inputs.nightly_version) }}
+    if: ${{ (github.event_name == 'push' && !startsWith(github.ref_name, 'desktop-macos-v') && !startsWith(github.ref_name, 'desktop-linux-v') && !startsWith(github.ref_name, 'desktop-windows-v')) || (github.event_name == 'workflow_dispatch' && github.event.inputs.publish != 'false' && !github.event.inputs.nightly_version) }}
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -94,6 +95,7 @@ jobs:
             fi
             gh release create "$RELEASE_TAG" \
               --repo "${{ github.repository }}" \
+              --target "${{ env.CHECKOUT_REF }}" \
               --title "Paseo $RELEASE_TAG" \
               --notes "" \
               --draft \
@@ -105,7 +107,8 @@ jobs:
 
   publish-macos:
     needs: [create-release]
-    if: ${{ always() && (needs.create-release.result == 'success' || needs.create-release.result == 'skipped') && ((github.event_name == 'workflow_dispatch' && (github.event.inputs.platform == 'all' || github.event.inputs.platform == 'macos')) || (github.event_name == 'push' && (startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'desktop-v') || startsWith(github.ref_name, 'desktop-macos-v')))) }}
+    # Fork: no Apple signing secrets, so macOS builds only on an explicit macos dispatch.
+    if: ${{ (github.repository == 'getpaseo/paseo' || (github.event_name == 'workflow_dispatch' && github.event.inputs.platform == 'macos')) && always() && (needs.create-release.result == 'success' || needs.create-release.result == 'skipped') && ((github.event_name == 'workflow_dispatch' && (github.event.inputs.platform == 'all' || github.event.inputs.platform == 'macos')) || (github.event_name == 'push' && (startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'desktop-v') || startsWith(github.ref_name, 'desktop-macos-v')))) }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -222,7 +225,7 @@ jobs:
           name: desktop-smoke-macos-${{ matrix.electron_arch }}
           path: ${{ runner.temp }}/desktop-smoke
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
 
       - name: Generate desktop checksums
         if: env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
@@ -262,7 +265,7 @@ jobs:
             ${{ env.DESKTOP_PACKAGE_PATH }}/release/*.zip
             ${{ env.DESKTOP_PACKAGE_PATH }}/release/*.blockmap
             ${{ env.DESKTOP_PACKAGE_PATH }}/release/*.yml
-          retention-days: 7
+          retention-days: 3
 
       - name: Upload manifest artifact
         if: env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
@@ -368,7 +371,7 @@ jobs:
           name: desktop-smoke-linux-x64
           path: ${{ runner.temp }}/desktop-smoke
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
 
       - name: Generate desktop checksums
         if: env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
@@ -404,7 +407,7 @@ jobs:
         with:
           name: desktop-linux
           path: ${{ env.DESKTOP_PACKAGE_PATH }}/release/*
-          retention-days: 7
+          retention-days: 3
 
       - name: Upload manifest artifact
         if: env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
@@ -416,7 +419,8 @@ jobs:
 
   publish-windows:
     needs: [create-release]
-    if: ${{ always() && (needs.create-release.result == 'success' || needs.create-release.result == 'skipped') && ((github.event_name == 'workflow_dispatch' && (github.event.inputs.platform == 'all' || github.event.inputs.platform == 'windows')) || (github.event_name == 'push' && (startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'desktop-v') || startsWith(github.ref_name, 'desktop-windows-v')))) }}
+    # Fork: releases are Linux-only by default; Windows builds only on an explicit windows dispatch.
+    if: ${{ (github.repository == 'getpaseo/paseo' || (github.event_name == 'workflow_dispatch' && github.event.inputs.platform == 'windows')) && always() && (needs.create-release.result == 'success' || needs.create-release.result == 'skipped') && ((github.event_name == 'workflow_dispatch' && (github.event.inputs.platform == 'all' || github.event.inputs.platform == 'windows')) || (github.event_name == 'push' && (startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'desktop-v') || startsWith(github.ref_name, 'desktop-windows-v')))) }}
     permissions:
       contents: write
       packages: read
@@ -507,7 +511,7 @@ jobs:
           name: desktop-smoke-windows-x64
           path: ${{ runner.temp }}/desktop-smoke
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
 
       - name: Generate desktop checksums
         if: env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
@@ -543,7 +547,7 @@ jobs:
         with:
           name: desktop-windows
           path: ${{ env.DESKTOP_PACKAGE_PATH }}/release/*
-          retention-days: 7
+          retention-days: 3
 
       - name: Upload manifest artifact
         if: env.SHOULD_PUBLISH == 'true' && env.IS_SMOKE_TAG != 'true'
@@ -633,11 +637,18 @@ jobs:
           manifests_dir="$PWD/final"
           mkdir -p "$manifests_dir"
 
-          expected_manifests=(
-            "${RELEASE_CHANNEL}-mac.yml"
-            "${RELEASE_CHANNEL}-linux.yml"
-            "${RELEASE_CHANNEL}.yml"
-          )
+          if [[ "${{ github.repository }}" == "getpaseo/paseo" ]]; then
+            expected_manifests=(
+              "${RELEASE_CHANNEL}-mac.yml"
+              "${RELEASE_CHANNEL}-linux.yml"
+              "${RELEASE_CHANNEL}.yml"
+            )
+          else
+            # Fork: Linux is the release; macOS and Windows join only when their job ran.
+            expected_manifests=("${RELEASE_CHANNEL}-linux.yml")
+            [[ "${{ needs.publish-macos.result }}" == "skipped" ]] || expected_manifests+=("${RELEASE_CHANNEL}-mac.yml")
+            [[ "${{ needs.publish-windows.result }}" == "skipped" ]] || expected_manifests+=("${RELEASE_CHANNEL}.yml")
+          fi
           release_lookup="$(node ../scripts/github-release.mjs --repo "${{ github.repository }}" --tag "$RELEASE_TAG" --cleanup-duplicates)"
           existing_assets="$(gh release view "$release_lookup" --repo "${{ github.repository }}" --json assets --jq '.assets[].name')"
           for manifest_name in "${expected_manifests[@]}"; do

@@ -878,7 +878,8 @@ test("desktop release creates release-manifests before entering it and uses the 
   assert.match(workflow, /mkdir -p release-manifests\s*\n\s+cd release-manifests/);
 });
 
-test("desktop release stamps an 18-hour rollout on a tag push and by default on a manual run", () => {
+// Fork: a tag push releases to every fork user at once; a manual run keeps the 18-hour default.
+test("desktop release uses an 18-hour manual default and immediate tag-push rollout", () => {
   const workflow = readFileSync(new URL(".github/workflows/desktop-release.yml", repoRoot), "utf8");
   const manualRunDefault = /\n {6}rollout_hours:\n(?: {8}.*\n)*? {8}default: "(\d+)"/.exec(
     workflow,
@@ -887,7 +888,19 @@ test("desktop release stamps an 18-hour rollout on a tag push and by default on 
     /\n {2}ROLLOUT_HOURS: \$\{\{.*inputs\.rollout_hours \|\| '(\d+)' \}\}/.exec(workflow);
 
   assert.equal(manualRunDefault?.[1], "18");
-  assert.equal(tagPushDefault?.[1], "18");
+  assert.equal(tagPushDefault?.[1], "0");
+});
+
+test("fork desktop releases create the draft on the checked-out commit and require only Linux manifests", () => {
+  const workflow = readFileSync(new URL(".github/workflows/desktop-release.yml", repoRoot), "utf8");
+  assert.match(
+    workflow,
+    /gh release create "\$RELEASE_TAG" \\\n.*\n\s+--target "\$\{\{ env\.CHECKOUT_REF \}\}"/,
+  );
+  assert.match(
+    workflow,
+    /else\n\s+# Fork: .*\n\s+expected_manifests=\("\$\{RELEASE_CHANNEL\}-linux\.yml"\)\n/,
+  );
 });
 
 test("macOS release xcrun wrapper retries transient stapling and notarization failures without rebuilding", async (t) => {
