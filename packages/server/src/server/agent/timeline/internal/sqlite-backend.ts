@@ -44,6 +44,11 @@ import type {
 } from "./backend.js";
 import { UnknownTimelineError } from "./backend.js";
 import { fetchTimelinePage } from "./fetch-page.js";
+import {
+  HISTORY_SEARCH_SCHEMA,
+  TimelineHistorySearch,
+  type HistorySearchInput,
+} from "./history-search.js";
 import { buildSourceRow } from "./source-row.js";
 
 /**
@@ -147,6 +152,7 @@ export const timelineSchema: SchemaModule = {
   migrations: [
     { up: (sql) => sql.exec(SCHEMA_V1) },
     { breaking: true, up: (sql) => sql.exec(SCHEMA_V2) },
+    { up: (sql) => sql.exec(HISTORY_SEARCH_SCHEMA) },
   ],
 };
 
@@ -204,7 +210,14 @@ function isTextItemType(type: string): type is TextItemType {
 
 /** Durable backend: history lives in the daemon database and survives restarts. */
 export class SqliteTimelineBackend implements AgentTimelineBackend {
-  constructor(private readonly database: DaemonDatabase) {}
+  private readonly historySearch: TimelineHistorySearch;
+  constructor(private readonly database: DaemonDatabase) {
+    this.historySearch = new TimelineHistorySearch(database, readRow);
+  }
+
+  searchHistory(input: HistorySearchInput) {
+    return this.historySearch.search(input);
+  }
 
   create(scope: TimelineScope, seed: TimelineSeed): TimelineHead {
     return this.database.write((sql) => describe(createScope(sql, scope, seed)));

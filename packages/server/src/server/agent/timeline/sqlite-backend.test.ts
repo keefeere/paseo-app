@@ -2,10 +2,17 @@ import { describe, expect, it } from "vitest";
 import type { AgentTimelineItem } from "../agent-sdk-types.js";
 import type { AgentTimelineFetchOptions } from "../agent-timeline-store-types.js";
 import type { ProviderSubagentDescriptor } from "../provider-subagents/store.js";
-import type { DaemonDatabase, ReadSql, WriteSql } from "../../database/index.js";
+import {
+  openDaemonDatabase,
+  type DaemonDatabase,
+  type ReadSql,
+  type WriteSql,
+} from "../../database/index.js";
+import { createTestLogger } from "../../../test-utils/test-logger.js";
 import { MemoryTimelineBackend } from "./internal/memory-backend.js";
 import {
   FIND_SUBMITTED_PROMPT_RECORD_SQL,
+  timelineSchema,
   SqliteTimelineBackend,
 } from "./internal/sqlite-backend.js";
 import { nextTestDatabasePath } from "../../test-utils/test-database-path.js";
@@ -51,6 +58,91 @@ function descriptor(id: string, toolCallId: string | null): ProviderSubagentDesc
     subtitle: null,
   };
 }
+
+it("searches only active root messages, including merged chunks and seeded history", async () => {
+  const database = openTestTimelineDatabase();
+  const backend = new SqliteTimelineBackend(database);
+  const search = (query: string) => backend.searchHistory({ query, agents: new Set(["agent"]) });
+  backend.create(scope, { epoch: "e", entries: [entry({ type: "user_message", text: "needle" })] });
+  backend.create(
+    { ...scope, subagentId: "child" },
+    { entries: [entry({ type: "user_message", text: "needle" })] },
+  );
+  backend.append(scope, [
+    entry({ type: "reasoning", text: "needle" }),
+    entry({ type: "assistant_message", text: "**nee" }),
+  ]);
+  expect((await search("needle")).hits).toEqual([
+    expect.objectContaining({ role: "user", seq: 1, epoch: "e" }),
+  ]);
+  backend.append(scope, [entry({ type: "assistant_message", text: "dle** яка" })]);
+  const hits = (await search("needle")).hits;
+  expect(hits).toHaveLength(2);
+  expect(hits[0]).toMatchObject({
+    seq: 4,
+    role: "assistant",
+    terms: ["needle"],
+    timestamp: TIMESTAMP,
+  });
+  expect(
+    (await backend.searchHistory({ agents: new Set(["agent"]), query: "який", mode: "words" }))
+      .hits[0]?.terms,
+  ).toEqual(["яка"]);
+  expect((await search("**")).hits).toEqual([]);
+  const page = await backend.searchHistory({
+    query: "needle",
+    agents: new Set(["agent"]),
+    limit: 1,
+  });
+  expect(page.nextCursor).toBeTruthy();
+  const next = await backend.searchHistory({
+    query: "needle",
+    agents: new Set(["agent"]),
+    cursor: page.nextCursor!,
+  });
+  expect(next.hits.map((hit) => hit.seq)).toEqual([1]);
+  backend.retire(scope, { retireFromSeq: 3, selectChildren: () => [] });
+  expect((await search("needle")).hits.map((hit) => hit.seq)).toEqual([1]);
+  backend.delete(scope);
+  expect((await search("needle")).hits).toEqual([]);
+  expect(database.read((sql) => sql.all("SELECT rowid FROM timeline_search_fts"))).toEqual([]);
+});
+
+it("backfills pre-index history lazily, without resurrecting retired messages", async () => {
+  const file = nextTestDatabasePath();
+  const legacy = openDaemonDatabase({
+    path: file,
+    modules: [{ ...timelineSchema, migrations: timelineSchema.migrations.slice(0, 2) }],
+    logger: createTestLogger(),
+  });
+  try {
+    const backend = new SqliteTimelineBackend(legacy);
+    backend.create(scope, {
+      entries: [
+        entry({ type: "user_message", text: 'old "quote"' }),
+        entry({ type: "assistant_message", text: "old retired" }),
+      ],
+    });
+    backend.retire(scope, { retireFromSeq: 2, selectChildren: () => [] });
+  } finally {
+    legacy.close();
+  }
+  const db = openTestTimelineDatabase(file);
+  expect(db.read((sql) => sql.all("SELECT rowid FROM timeline_search_fts"))).toEqual([]);
+  const backend = new SqliteTimelineBackend(db);
+  backend.append(scope, [entry({ type: "user_message", text: "old new" })]);
+  const agents = new Set(["agent"]);
+  expect(
+    (await backend.searchHistory({ query: "old", agents })).hits.map((hit) => hit.seq),
+  ).toEqual([4, 1]);
+  expect((await backend.searchHistory({ query: '"quote"', agents })).hits).toHaveLength(1);
+  expect((await backend.searchHistory({ query: "old", agents: new Set(["other"]) })).hits).toEqual(
+    [],
+  );
+  expect(
+    (await backend.searchHistory({ query: "old", agents, since: Date.parse(TIMESTAMP) + 1 })).hits,
+  ).toEqual([]);
+});
 
 function seededRandom(seed: number): (bound: number) => number {
   let state = seed;

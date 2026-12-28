@@ -27,6 +27,7 @@ import type {
   TimelineSeed,
 } from "./backend.js";
 import { UnknownTimelineError } from "./backend.js";
+import type { HistorySearchInput, HistorySearchPage } from "./history-search.js";
 import { MemoryTimelineBackend } from "./memory-backend.js";
 import { planProviderHistory } from "./provider-history.js";
 
@@ -214,6 +215,12 @@ export class AgentTimeline {
     private readonly backend: AgentTimelineBackend = new MemoryTimelineBackend(),
     private readonly memory: AgentTimelineBackend = new MemoryTimelineBackend(),
   ) {}
+
+  async searchHistory(input: HistorySearchInput): Promise<HistorySearchPage> {
+    if (this.closed) throw new TimelineClosedError();
+    if (!this.backend.searchHistory) return { hits: [], partial: false, nextCursor: null };
+    return this.backend.searchHistory(input);
+  }
 
   describe(scope: TimelineScope): Promise<TimelineHead | null> {
     return this.run(scope, () => this.backendFor(scope).head(scope));

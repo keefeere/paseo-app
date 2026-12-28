@@ -6,6 +6,7 @@ import type {
   ConversationRewindCut,
   ProviderSwitchContextSummary,
 } from "../../agent-sdk-types.js";
+import type { HistorySearchInput, HistorySearchPage } from "./history-search.js";
 import type { SerializableAgentConfig } from "../../agent-storage.js";
 import type {
   AgentTimelineFetchOptions,
@@ -153,6 +154,7 @@ export type MaybePromise<T> = T | Promise<T>;
  * see a backend.
  */
 export interface AgentTimelineBackend {
+  searchHistory?(input: HistorySearchInput): Promise<HistorySearchPage>;
   create(scope: TimelineScope, seed: TimelineSeed): MaybePromise<TimelineHead>;
   /** Deleting a root scope deletes every child scope of the agent too, retired ones included. */
   delete(scope: TimelineScope): MaybePromise<void>;
