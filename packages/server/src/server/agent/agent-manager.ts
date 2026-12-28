@@ -25,6 +25,7 @@ import type {
 } from "@getpaseo/plugin/server";
 import { randomUUID } from "node:crypto";
 import { basename, resolve } from "node:path";
+import type { AgentHistorySearchRequest } from "@getpaseo/protocol/messages";
 import { stat } from "node:fs/promises";
 import {
   AGENT_LIFECYCLE_STATUSES,
@@ -2363,6 +2364,27 @@ export class AgentManager {
     await this.requireHistory(id);
     const rows = await this.timeline.readRows({ agentId: id });
     return rows.map((row) => row.item);
+  }
+
+  async searchAgentHistory(
+    input: Omit<AgentHistorySearchRequest, "type" | "requestId"> & {
+      since?: number;
+      wireEpoch?: (epoch: string, retirements: number) => string;
+    },
+  ) {
+    const records = await this.requireRegistry().listActive({
+      includeArchived: input.includeArchived,
+    });
+    const selected = input.agentIds ? new Set(input.agentIds) : null;
+    const cwd = input.cwd === undefined ? undefined : resolve(input.cwd);
+    const agents = new Set<string>();
+    for (const record of records) {
+      if (record.internal || (selected && !selected.has(record.id))) continue;
+      if (cwd !== undefined && resolve(record.cwd) !== cwd) continue;
+      if (this.getAgent(record.id)?.internal) continue;
+      agents.add(record.id);
+    }
+    return this.timeline.searchHistory({ ...input, agents });
   }
 
   async getTimelineRows(id: string): Promise<AgentTimelineRow[]> {

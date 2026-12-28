@@ -3898,6 +3898,8 @@ export class Session {
         return this.handleFetchAgentTimelineRequest(msg, source);
       case "agent.timeline.append.request":
         return this.handleAgentTimelineAppendRequest(msg);
+      case "agent.history.search.request":
+        return this.handleAgentHistorySearchRequest(msg, source);
       case "agent.timeline.search.request":
         return this.handleAgentTimelineSearchRequest(msg, source);
       case "agent.timeline.list_prompts.request":
@@ -10598,6 +10600,48 @@ export class Session {
       type: "agent.timeline.append.response",
       payload: { requestId: msg.requestId, seq, epoch: this.wireEpoch(epoch, retirementCount) },
     });
+  }
+
+  private async handleAgentHistorySearchRequest(
+    msg: Extract<SessionInboundMessage, { type: "agent.history.search.request" }>,
+    source?: object,
+  ): Promise<void> {
+    const { requestId } = msg;
+    try {
+      const { hits, partial, nextCursor } = await this.agentManager.searchAgentHistory({
+        ...msg,
+        wireEpoch: (epoch, retirements) => this.wireEpoch(epoch, retirements, source),
+      });
+      for (let offset = 0; offset < hits.length; offset += 20) {
+        this.emitForSource(
+          {
+            type: "agent.history.search.update",
+            payload: { requestId, hits: hits.slice(offset, offset + 20) },
+          },
+          source,
+        );
+      }
+      this.emitForSource(
+        {
+          type: "agent.history.search.response",
+          payload: { requestId, partial, nextCursor, error: null },
+        },
+        source,
+      );
+    } catch (error) {
+      this.emitForSource(
+        {
+          type: "agent.history.search.response",
+          payload: {
+            requestId,
+            partial: false,
+            nextCursor: null,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        },
+        source,
+      );
+    }
   }
 
   private async handleAgentTimelineSearchRequest(
