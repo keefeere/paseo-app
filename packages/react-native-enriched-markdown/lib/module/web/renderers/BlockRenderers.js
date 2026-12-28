@@ -140,7 +140,8 @@ function CodeBlockRenderer({
       },
       children: /*#__PURE__*/_jsx(CustomCodeBlock, {
         code: extractNodeText(node),
-        language: language ?? ''
+        language: language ?? '',
+        index: node.attributes?.codeBlockIndex ?? 0
       })
     });
   }

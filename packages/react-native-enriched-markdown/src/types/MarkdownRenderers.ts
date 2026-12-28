@@ -6,6 +6,8 @@ export interface CodeBlockRendererProps {
   code: string;
   /** Fence language, or an empty string for an unlabelled block. */
   language: string;
+  /** Position among the document's code blocks, counting every code block in source order. */
+  index: number;
 }
 
 export interface LinkRendererProps {

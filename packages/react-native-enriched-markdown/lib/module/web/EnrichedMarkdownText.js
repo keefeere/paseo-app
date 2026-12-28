@@ -6,7 +6,7 @@ import { zeroTrailingMargins, parseErrorFallbackStyle, buildStyles } from "./sty
 import { parseMarkdown, parseMarkdownSync } from "./parseMarkdown.js";
 import { recognizeTextLinks } from "./recognizeTextLinks.js";
 import { RenderNode } from "./renderers/index.js";
-import { hasMathNode, indexTaskItems, markInlineImages, trailingNodes } from "./utils.js";
+import { hasMathNode, indexCodeBlocks, indexTaskItems, markInlineImages, trailingNodes } from "./utils.js";
 import { getLoadedKaTeX, loadKaTeX } from "./katex.js";
 import { ENRM_TEXT_CLASS, ENRM_SELECTION_BG_VAR } from "./globalStyles.js";
 import { filterNativeOnlyProps } from "./nativeProps.js";
@@ -69,6 +69,7 @@ export const EnrichedMarkdownText = ({
       });
       if (!result) return null;
       indexTaskItems(result);
+      indexCodeBlocks(result);
       markInlineImages(result);
       return {
         markdown,
@@ -111,6 +112,7 @@ export const EnrichedMarkdownText = ({
     }).then(async result => {
       if (cancelled) return;
       indexTaskItems(result);
+      indexCodeBlocks(result);
       markInlineImages(result);
       const needsKatex = latexMath && hasMathNode(result);
       const katexInstance = needsKatex ? getLoadedKaTeX() ?? (await loadKaTeX()) : getLoadedKaTeX();

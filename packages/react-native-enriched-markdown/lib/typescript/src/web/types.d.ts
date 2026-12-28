@@ -18,6 +18,8 @@ export interface NodeAttributes {
     taskChecked?: string;
     /** Stamped by indexTaskItems() — not present in the raw WASM output. */
     taskIndex?: number;
+    /** Stamped by indexCodeBlocks() — not present in the raw WASM output. */
+    codeBlockIndex?: number;
     /** Stamped by markInlineImages() — not present in the raw WASM output. */
     isInline?: boolean;
     colCount?: string;

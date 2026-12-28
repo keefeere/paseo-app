@@ -18,6 +18,7 @@ import { RenderNode } from './renderers';
 import type { ASTNode, RendererCallbacks, RenderCapabilities } from './types';
 import {
   hasMathNode,
+  indexCodeBlocks,
   indexTaskItems,
   markInlineImages,
   trailingNodes,
@@ -96,6 +97,7 @@ export const EnrichedMarkdownText = ({
       });
       if (!result) return null;
       indexTaskItems(result);
+      indexCodeBlocks(result);
       markInlineImages(result);
       return {
         markdown,
@@ -161,6 +163,7 @@ export const EnrichedMarkdownText = ({
       .then(async (result) => {
         if (cancelled) return;
         indexTaskItems(result);
+        indexCodeBlocks(result);
         markInlineImages(result);
         const needsKatex = latexMath && hasMathNode(result);
         const katexInstance = needsKatex

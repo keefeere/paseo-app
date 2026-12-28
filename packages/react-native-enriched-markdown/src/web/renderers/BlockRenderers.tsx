@@ -127,7 +127,11 @@ function CodeBlockRenderer({
           marginBottom: styles.codeBlock.marginBottom,
         }}
       >
-        <CustomCodeBlock code={extractNodeText(node)} language={language ?? ''} />
+        <CustomCodeBlock
+          code={extractNodeText(node)}
+          language={language ?? ''}
+          index={node.attributes?.codeBlockIndex ?? 0}
+        />
       </div>
     );
   }

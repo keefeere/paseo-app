@@ -17,6 +17,14 @@ export declare function indexTaskItems(node: ASTNode, counter?: {
     value: number;
 }): void;
 /**
+ * Stamps each CodeBlock with a sequential `codeBlockIndex` in document order, counting every
+ * code block (fenced or indented, any language) so a `codeBlock` renderer knows its position.
+ * Mutates the AST in-place (safe: called once on the freshly-parsed result).
+ */
+export declare function indexCodeBlocks(node: ASTNode, counter?: {
+    value: number;
+}): void;
+/**
  * Stamps Image nodes with `isInline` when they appear inside a paragraph
  * that also contains other content (text, links, etc.).
  * Matches native behavior: sole-child images are block-level, mixed are inline.
