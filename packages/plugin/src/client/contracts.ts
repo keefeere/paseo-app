@@ -400,6 +400,7 @@ export interface PluginClientContext extends PluginCommandCapabilities, PluginCl
   addTheme(contribution: PluginThemeContribution<PluginText>): PluginCleanup;
   addFilePanel(contribution: PluginFilePanelContribution<PluginText>): PluginCleanup;
   addChatFooterItem(contribution: PluginChatFooterItemContribution): PluginCleanup;
+  addCodeBlockActions(contribution: PluginCodeBlockActionsContribution): PluginCleanup;
   addTimelineTransformer<ItemType extends AgentTimelineItem["type"]>(
     contribution: PluginTimelineTransformerContribution<ItemType>,
   ): PluginCleanup;
@@ -541,6 +542,32 @@ export interface PluginChatFooterItemProps extends PluginHostProps {
 export interface PluginChatFooterItemContribution {
   id: string;
   Component: ComponentType<PluginChatFooterItemProps>;
+}
+
+/**
+ * Controls below a fenced code block in an assistant message. Paseo keeps rendering, highlighting,
+ * and copying the code; the component adds actions for it.
+ */
+export interface PluginCodeBlockActionsProps extends PluginNavigableHostProps {
+  agentId: string;
+  /** The assistant message. With `blockIndex`, it identifies the block across remounts. */
+  messageId: string;
+  /** Position among the message's code blocks, counting every code block in any language. */
+  blockIndex: number;
+  /** The block's code, without its trailing line breaks. */
+  code: string;
+  /** Lowercase fence language: one of the contribution's languages. */
+  language: string;
+  /** `streaming` while the code can still change. Never run a block that is streaming. */
+  phase: "streaming" | "complete";
+  openScreen(input: PluginOpenScreenInput): void;
+}
+
+export interface PluginCodeBlockActionsContribution {
+  id: string;
+  /** Fence languages, matched case-insensitively against the first word of the fence info. */
+  languages: readonly string[];
+  Component: ComponentType<PluginCodeBlockActionsProps>;
 }
 
 export type PluginTimelineTransformerContribution<

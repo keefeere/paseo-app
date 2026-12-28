@@ -2840,6 +2840,55 @@ export default function contribute(client: PluginClientContext) {
 }
 ```
 
+## Code-block actions {#code-block-actions}
+
+`client.addCodeBlockActions({ id, languages, Component })` registers controls below fenced code blocks in assistant messages on the plugin's host and returns a cleanup function. Paseo keeps rendering, highlighting, and copying the code; your component adds actions for it, such as running a shell block in a terminal. `languages` lists fence languages, matched case-insensitively against the first word of the fence info (` ```bash title ` is `bash`).
+
+`Component` receives `PluginCodeBlockActionsProps`:
+
+| Field                                   | Meaning                                                                                          |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `theme`, `host`, `layout`, `navigation` | As in `PluginScreenProps`.                                                                       |
+| `agentId`, `messageId`                  | The conversation's agent and the assistant message the block belongs to.                         |
+| `blockIndex`                            | The block's position among the message's code blocks, counting every code block in any language. |
+| `code`                                  | The block's code without its trailing line breaks.                                               |
+| `language`                              | The lowercase fence language, one of `languages`.                                                |
+| `phase`                                 | `"streaming"` while the code can still change, then `"complete"`.                                |
+| `openScreen(input)`                     | Opens one of this plugin's screens: `{ screenId, params? }`. Unknown IDs throw.                  |
+
+Never run a block whose `phase` is `"streaming"`: the agent may still be writing it. A message that is too long to render in full keeps every block `"streaming"`, because its hidden end can cut a block.
+
+Key per-block state by host, `agentId`, `messageId`, and `blockIndex`. The component unmounts when the block scrolls out of view and mounts again when it returns, so keep run state outside the component, and never run anything because the component mounted. Each component renders in its own error boundary; a throw renders nothing and leaves the code in place.
+
+On iOS and Android, actions appear only on code blocks at the top level of the message. A block inside a list or quote renders without them, and native text selection cannot cross a block that has actions.
+
+Apps older than this API have no `addCodeBlockActions`, so check `if (!client.addCodeBlockActions) return () => {};` before calling it, as with [chat footer items](#chat-footer-items).
+
+```tsx
+import type { PluginClientContext, PluginCodeBlockActionsProps } from "@getpaseo/plugin/client";
+import { Pressable, Text } from "react-native";
+
+function CopyCommand({ code, phase, theme }: PluginCodeBlockActionsProps) {
+  const ready = phase === "complete";
+  return (
+    <Pressable disabled={!ready} onPress={() => console.info("run", code)}>
+      <Text style={{ color: ready ? theme.colors.foreground : theme.colors.foregroundMuted }}>
+        Run in terminal
+      </Text>
+    </Pressable>
+  );
+}
+
+export default function contribute(client: PluginClientContext) {
+  if (!client.addCodeBlockActions) return () => {};
+  return client.addCodeBlockActions({
+    id: "run",
+    languages: ["bash", "sh", "shell"],
+    Component: CopyCommand,
+  });
+}
+```
+
 ## Timeline items
 
 A plugin can replace an agent timeline entry with its own data and React Native renderer. Both

@@ -1799,6 +1799,57 @@ describe("plugin chat footer item SDK boundary", () => {
   });
 });
 
+describe("plugin code-block actions SDK boundary", () => {
+  it("exposes addCodeBlockActions with block identity, phase, host props, and navigation", () => {
+    expect(
+      typeErrors(`
+      import type {
+        PluginClientContext,
+        PluginCodeBlockActionsContribution,
+        PluginCodeBlockActionsProps,
+      } from "@getpaseo/plugin/client";
+      import { Pressable, Text } from "react-native";
+
+      function RunBlock(props: PluginCodeBlockActionsProps) {
+        const { agentId, messageId, blockIndex, code, language, phase, host, theme, navigation } =
+          props;
+        const key: string = \`\${host.id}:\${agentId}:\${messageId}:\${blockIndex}\`;
+        const runnable: boolean = phase === "complete";
+        // @ts-expect-error phase is streaming or complete
+        const unknownPhase: typeof phase = "done";
+        // @ts-expect-error workspaceId is not exposed on PluginCodeBlockActionsProps
+        void props.workspaceId;
+        void key;
+        void unknownPhase;
+        return (
+          <Pressable
+            disabled={!runnable}
+            onPress={() => navigation?.openAgent({ agentId })}
+          >
+            <Text style={{ color: theme.colors.foreground }}>{language + code.length}</Text>
+          </Pressable>
+        );
+      }
+
+      export default function contribute(client: PluginClientContext) {
+        if (!client.addCodeBlockActions) return () => {};
+        const contribution: PluginCodeBlockActionsContribution = {
+          id: "run",
+          languages: ["bash", "sh"],
+          Component: RunBlock,
+        };
+        const remove = client.addCodeBlockActions(contribution);
+        // @ts-expect-error languages is required
+        client.addCodeBlockActions({ id: "no-languages", Component: RunBlock });
+        // @ts-expect-error Component is required
+        client.addCodeBlockActions({ id: "missing-component", languages: ["bash"] });
+        return remove;
+      }
+    `),
+    ).toEqual([]);
+  });
+});
+
 describe("sidebarView controller SDK boundary", () => {
   it("types scoped client.sidebarView controller methods and cleanup", () => {
     expect(
