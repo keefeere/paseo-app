@@ -7,6 +7,7 @@ let desktopSettingsStore: DesktopSettingsStore | null = null;
 export function getDesktopSettingsStore(): DesktopSettingsStore {
   desktopSettingsStore ??= createDesktopSettingsStore({
     userDataPath: app.getPath("userData"),
+    appVersion: app.getVersion(),
   });
   return desktopSettingsStore;
 }

@@ -1622,6 +1622,20 @@ describe("automatic check interval", () => {
     expect(app.runtime.checkCount).toBe(2);
   });
 
+  it("does not space out checks on the fork Beta channel", async () => {
+    const install = await createInstall();
+    const app = await install.launch("1.3.0-beta.901");
+    app.publish(pacedRelease("1.3.0-beta.901"));
+    app.publish(pacedRelease("1.3.0-beta.902"));
+
+    await app.check({ releaseChannel: "beta" });
+    expect(await app.check({ releaseChannel: "beta" })).toMatchObject({
+      hasUpdate: true,
+      latestVersion: "1.3.0-beta.902",
+    });
+    expect(app.runtime.checkCount).toBe(2);
+  });
+
   it("checks at once after the release channel changes", async () => {
     const install = await createInstall();
     const app = await install.launch("1.2.3");
@@ -1798,6 +1812,16 @@ describe("update cooldown", () => {
     expect(await app.check({ releaseChannel: "nightly" })).toMatchObject({
       hasUpdate: true,
       latestVersion: "1.3.0-nightly.20261214.1",
+    });
+  });
+
+  it("does not defer the fork Beta channel", async () => {
+    const { app } = await launchRightAfterUpdating();
+
+    app.publish(pacedRelease("1.3.0-beta.901"));
+    expect(await app.check({ releaseChannel: "beta" })).toMatchObject({
+      hasUpdate: true,
+      latestVersion: "1.3.0-beta.901",
     });
   });
 

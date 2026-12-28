@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { defaultReleaseChannelForVersion } from "../features/app-release-channel.js";
 import type { AppReleaseChannel } from "../features/app-update-types.js";
 
 export type DesktopUpdateMode = "automatic" | "notify" | "off";
@@ -49,8 +50,6 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
 
 const DESKTOP_SETTINGS_FILENAME = "desktop-settings.json";
 
-// Beta was retired for Nightly. A stored "beta" falls back to Stable, so former
-// Beta users stay on Stable until they choose Nightly.
 interface StoredDesktopSettings extends DesktopSettings {
   [key: string]: unknown;
 }
@@ -61,6 +60,8 @@ interface PersistedDesktopSettingsDocument {
   migrations: {
     legacyRendererSettingsImported: boolean;
     daemonStopOnQuitDefaultApplied: boolean;
+    // Fork: set once a fork beta build has moved this install onto the Beta channel.
+    betaChannelDefaultApplied: boolean;
     [key: string]: unknown;
   };
   [key: string]: unknown;
@@ -71,7 +72,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function coerceReleaseChannel(value: unknown): AppReleaseChannel | null {
-  return value === "stable" || value === "nightly" ? value : null;
+  return value === "stable" || value === "beta" || value === "nightly" ? value : null;
 }
 
 function coerceUpdateMode(value: unknown): DesktopUpdateMode | null {
@@ -82,13 +83,15 @@ function coerceBoolean(value: unknown): boolean | null {
   return typeof value === "boolean" ? value : null;
 }
 
-function parseStoredSettings(raw: unknown): StoredDesktopSettings {
-  if (!isRecord(raw)) return buildDefaultSettings();
+function parseStoredSettings(
+  raw: unknown,
+  defaultReleaseChannel: AppReleaseChannel,
+): StoredDesktopSettings {
+  if (!isRecord(raw)) return buildDefaultSettings(defaultReleaseChannel);
   const rawUpdates = isRecord(raw.updates) ? raw.updates : undefined;
   const rawNotifications = isRecord(raw.notifications) ? raw.notifications : undefined;
   const rawDaemon = isRecord(raw.daemon) ? raw.daemon : undefined;
-  const releaseChannel =
-    coerceReleaseChannel(raw.releaseChannel) ?? DEFAULT_DESKTOP_SETTINGS.releaseChannel;
+  const releaseChannel = coerceReleaseChannel(raw.releaseChannel) ?? defaultReleaseChannel;
   const updateMode =
     (rawUpdates ? coerceUpdateMode(rawUpdates.mode) : null) ??
     DEFAULT_DESKTOP_SETTINGS.updates.mode;
@@ -126,21 +129,26 @@ function parseMigrations(raw: unknown): PersistedDesktopSettingsDocument["migrat
     return {
       legacyRendererSettingsImported: false,
       daemonStopOnQuitDefaultApplied: false,
+      betaChannelDefaultApplied: false,
     };
   }
   return {
     ...raw,
     legacyRendererSettingsImported: coerceBoolean(raw.legacyRendererSettingsImported) ?? false,
     daemonStopOnQuitDefaultApplied: coerceBoolean(raw.daemonStopOnQuitDefaultApplied) ?? false,
+    betaChannelDefaultApplied: coerceBoolean(raw.betaChannelDefaultApplied) ?? false,
   };
 }
 
-function parsePersistedDocument(raw: unknown): PersistedDesktopSettingsDocument {
-  if (!isRecord(raw)) return buildDefaultDocument();
+function parsePersistedDocument(
+  raw: unknown,
+  defaultReleaseChannel: AppReleaseChannel,
+): PersistedDesktopSettingsDocument {
+  if (!isRecord(raw)) return buildDefaultDocument(defaultReleaseChannel);
   return {
     ...raw,
     version: 1,
-    settings: parseStoredSettings(raw.settings),
+    settings: parseStoredSettings(raw.settings, defaultReleaseChannel),
     migrations: parseMigrations(raw.migrations),
   };
 }
@@ -149,22 +157,23 @@ function isNodeError(error: unknown): error is NodeJS.ErrnoException {
   return error instanceof Error;
 }
 
-function buildDefaultSettings(): StoredDesktopSettings {
+function buildDefaultSettings(releaseChannel: AppReleaseChannel): StoredDesktopSettings {
   return {
-    releaseChannel: DEFAULT_DESKTOP_SETTINGS.releaseChannel,
+    releaseChannel,
     updates: { ...DEFAULT_DESKTOP_SETTINGS.updates },
     notifications: { ...DEFAULT_DESKTOP_SETTINGS.notifications },
     daemon: { ...DEFAULT_DESKTOP_SETTINGS.daemon },
   };
 }
 
-function buildDefaultDocument(): PersistedDesktopSettingsDocument {
+function buildDefaultDocument(releaseChannel: AppReleaseChannel): PersistedDesktopSettingsDocument {
   return {
     version: 1,
-    settings: buildDefaultSettings(),
+    settings: buildDefaultSettings(releaseChannel),
     migrations: {
       legacyRendererSettingsImported: false,
       daemonStopOnQuitDefaultApplied: true,
+      betaChannelDefaultApplied: releaseChannel === "beta",
     },
   };
 }
@@ -262,6 +271,24 @@ function hasLegacyRendererOwnedPatch(patch: DesktopSettingsPatch): boolean {
   return patch.releaseChannel !== undefined || patch.daemon?.manageBuiltInDaemon !== undefined;
 }
 
+/**
+ * Fork: v0.22.x fork betas shipped without a Beta channel and saved Stable as
+ * the default, so they never saw the next fork beta. The first beta build that
+ * reads the document moves it to Beta once; a Nightly choice stays.
+ */
+function applyBetaChannelDefault(
+  document: PersistedDesktopSettingsDocument,
+): PersistedDesktopSettingsDocument {
+  return {
+    ...document,
+    settings: {
+      ...document.settings,
+      releaseChannel: document.settings.releaseChannel === "nightly" ? "nightly" : "beta",
+    },
+    migrations: { ...document.migrations, betaChannelDefaultApplied: true },
+  };
+}
+
 function applyDaemonStopOnQuitDefault(
   document: PersistedDesktopSettingsDocument,
 ): PersistedDesktopSettingsDocument {
@@ -278,11 +305,29 @@ function applyDaemonStopOnQuitDefault(
   };
 }
 
+function applyPendingMigrations(
+  document: PersistedDesktopSettingsDocument,
+  defaultReleaseChannel: AppReleaseChannel,
+): PersistedDesktopSettingsDocument {
+  let migrated = document;
+  if (!migrated.migrations.daemonStopOnQuitDefaultApplied) {
+    migrated = applyDaemonStopOnQuitDefault(migrated);
+  }
+  if (defaultReleaseChannel === "beta" && !migrated.migrations.betaChannelDefaultApplied) {
+    migrated = applyBetaChannelDefault(migrated);
+  }
+  return migrated;
+}
+
 export function createDesktopSettingsStore({
   userDataPath,
+  appVersion,
 }: {
   userDataPath: string;
+  /** The installed build. A fork beta build defaults to the Beta channel. */
+  appVersion?: string;
 }): DesktopSettingsStore {
+  const defaultReleaseChannel = defaultReleaseChannelForVersion(appVersion);
   const filePath = path.join(userDataPath, DESKTOP_SETTINGS_FILENAME);
   let cachedDocument: PersistedDesktopSettingsDocument | null = null;
   let operationQueue: Promise<void> = Promise.resolve();
@@ -314,18 +359,18 @@ export function createDesktopSettingsStore({
     let document: PersistedDesktopSettingsDocument;
     try {
       const raw = await readFile(filePath, "utf8");
-      document = parsePersistedDocument(JSON.parse(raw));
+      document = parsePersistedDocument(JSON.parse(raw), defaultReleaseChannel);
     } catch (error) {
       if (!recoverUnreadable && (!isNodeError(error) || error.code !== "ENOENT")) {
         throw error;
       }
-      const defaults = buildDefaultDocument();
+      const defaults = buildDefaultDocument(defaultReleaseChannel);
       await writeDocument(defaults);
       return defaults;
     }
 
-    if (!document.migrations.daemonStopOnQuitDefaultApplied) {
-      const migrated = applyDaemonStopOnQuitDefault(document);
+    const migrated = applyPendingMigrations(document, defaultReleaseChannel);
+    if (migrated !== document) {
       await writeDocument(migrated);
       return migrated;
     }

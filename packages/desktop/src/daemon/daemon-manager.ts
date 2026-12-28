@@ -92,13 +92,8 @@ interface DesktopDaemonLogs {
 function parseReleaseChannel(
   args: Record<string, unknown> | undefined,
 ): AppReleaseChannel | undefined {
-  if (args?.releaseChannel === "nightly") {
-    return "nightly";
-  }
-  if (args?.releaseChannel === "stable") {
-    return "stable";
-  }
-  return undefined;
+  const value = args?.releaseChannel;
+  return value === "stable" || value === "beta" || value === "nightly" ? value : undefined;
 }
 
 function parseAppUpdateCheckIntent(

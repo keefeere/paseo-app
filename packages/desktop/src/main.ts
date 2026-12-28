@@ -124,6 +124,7 @@ import {
 import { runDesktopStartup } from "./desktop-startup.js";
 import { registerBrowserAutomationIpc } from "./features/browser-automation/register.js";
 import { BrowserKeyboard } from "./features/browser-keyboard/index.js";
+import { defaultReleaseChannelForVersion } from "./features/app-release-channel.js";
 import type { AppReleaseChannel } from "./features/app-update-types.js";
 import {
   buildInternalLinkRoute,
@@ -1307,12 +1308,12 @@ const quitLifecycle = createQuitLifecycle({
       showShutdownFeedback: showDaemonShutdownDialog,
     }),
   installAppUpdateOnQuit: async (signal) => {
-    let releaseChannel: AppReleaseChannel = "stable";
+    let releaseChannel: AppReleaseChannel = defaultReleaseChannelForVersion(app.getVersion());
     try {
       releaseChannel = (await getDesktopSettingsStore().get()).releaseChannel;
     } catch (error) {
       log.warn(
-        "[auto-updater] Failed to read desktop settings on quit, defaulting to stable:",
+        `[auto-updater] Failed to read desktop settings on quit, defaulting to ${releaseChannel}:`,
         error,
       );
     }

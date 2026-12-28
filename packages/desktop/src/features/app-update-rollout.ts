@@ -20,7 +20,7 @@ export const rolloutManifestSchema = z.object({
 
 /**
  * A paced release reaches automatic clients gradually. Every other release
- * (Nightly, `rolloutHours: 0`, or no usable `rolloutHours`) reaches them at once.
+ * (Beta, Nightly, `rolloutHours: 0`, or no usable `rolloutHours`) reaches them at once.
  */
 export function isPacedRelease(args: {
   channel: AppReleaseChannel;

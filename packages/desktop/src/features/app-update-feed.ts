@@ -8,9 +8,10 @@ const REPOSITORY = { owner: "keefeere", repo: "paseo-app" } as const;
  * Configures an electron-updater instance for `releaseChannel`.
  *
  * Stable reads the latest GitHub release (`allowPrerelease = false`), which
- * never includes prereleases. Nightly reads per-Nightly `v*-nightly.*` GitHub
- * prereleases (`allowPrerelease = true`, `channel = "nightly"`). Neither allows
- * a downgrade, so switching from Nightly to Stable keeps the installed build
+ * never includes prereleases. Beta reads `v*-beta.N` prereleases and Stable
+ * releases, whichever is newest, from `beta*.yml` manifests. Nightly reads
+ * per-Nightly `v*-nightly.*` prereleases (`channel = "nightly"`). None allows a
+ * downgrade, so leaving Beta or Nightly for Stable keeps the installed build
  * until a newer Stable ships.
  *
  * Applies properties in the required order: setting `channel` enables
@@ -25,10 +26,9 @@ export function configureAppUpdateFeed(
   },
   releaseChannel: AppReleaseChannel,
 ): void {
-  const isNightly = releaseChannel === "nightly";
   updater.setFeedURL({ provider: "github", ...REPOSITORY });
-  updater.allowPrerelease = isNightly;
+  updater.allowPrerelease = releaseChannel !== "stable";
   // Setting the channel allows downgrades, so turn them off afterwards.
-  updater.channel = isNightly ? "nightly" : "latest";
+  updater.channel = releaseChannel === "stable" ? "latest" : releaseChannel;
   updater.allowDowngrade = false;
 }

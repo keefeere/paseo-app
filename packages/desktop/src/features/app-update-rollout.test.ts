@@ -111,6 +111,7 @@ describe("shouldAdmitAppUpdate", () => {
     };
 
     expect(shouldAdmitAppUpdate({ ...base, channel: "nightly" })).toBe(true);
+    expect(shouldAdmitAppUpdate({ ...base, channel: "beta" })).toBe(true);
     expect(shouldAdmitAppUpdate({ ...base, channel: "stable", rolloutHours: undefined })).toBe(
       true,
     );
@@ -168,6 +169,7 @@ describe("isPacedRelease", () => {
     expect(isPacedRelease({ channel: "stable", rolloutHours: 0 })).toBe(false);
     expect(isPacedRelease({ channel: "stable", rolloutHours: undefined })).toBe(false);
     expect(isPacedRelease({ channel: "nightly", rolloutHours: 18 })).toBe(false);
+    expect(isPacedRelease({ channel: "beta", rolloutHours: 18 })).toBe(false);
   });
 });
 

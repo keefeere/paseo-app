@@ -90,7 +90,7 @@ describe("desktop-settings", () => {
     });
   });
 
-  it("reads a stored Beta preference as Stable until Nightly is chosen", async () => {
+  it("keeps a stored Beta preference across restarts", async () => {
     const userDataPath = await createTempUserDataDir();
     directories.add(userDataPath);
     await writeFile(
@@ -106,16 +106,119 @@ describe("desktop-settings", () => {
     );
     const store = createDesktopSettingsStore({ userDataPath });
 
-    const migrated = await store.get();
+    const loaded = await store.get();
     const chosen = await store.patch({ releaseChannel: "nightly" });
     const reloaded = await createDesktopSettingsStore({ userDataPath }).get();
 
-    expect(migrated.releaseChannel).toBe("stable");
-    expect(migrated.updates.mode).toBe("notify");
+    expect(loaded.releaseChannel).toBe("beta");
+    expect(loaded.updates.mode).toBe("notify");
     expect(chosen.releaseChannel).toBe("nightly");
-    expect(chosen.updates.mode).toBe("notify");
     expect(reloaded.releaseChannel).toBe("nightly");
     expect(reloaded.updates.mode).toBe("notify");
+  });
+
+  describe("fork beta channel default", () => {
+    const betaVersion = "0.22.4-beta.902";
+
+    async function writeDocument(userDataPath: string, document: unknown): Promise<string> {
+      const raw = JSON.stringify(document);
+      await writeFile(settingsFilePath(userDataPath), raw);
+      return raw;
+    }
+
+    it("starts a new beta install on Beta", async () => {
+      const userDataPath = await createTempUserDataDir();
+      directories.add(userDataPath);
+
+      const settings = await createDesktopSettingsStore({
+        userDataPath,
+        appVersion: betaVersion,
+      }).get();
+      const persisted = JSON.parse(await readFile(settingsFilePath(userDataPath), "utf8"));
+
+      expect(settings.releaseChannel).toBe("beta");
+      expect(persisted.settings.releaseChannel).toBe("beta");
+      expect(persisted.migrations.betaChannelDefaultApplied).toBe(true);
+    });
+
+    it("starts a Stable or Nightly build on Stable", async () => {
+      for (const appVersion of ["0.22.4", "0.22.5-nightly.20261228.1", undefined]) {
+        const userDataPath = await createTempUserDataDir();
+        directories.add(userDataPath);
+        const settings = await createDesktopSettingsStore({ userDataPath, appVersion }).get();
+        expect(settings.releaseChannel, String(appVersion)).toBe("stable");
+      }
+    });
+
+    it("moves a saved Stable default to Beta once, then keeps the user's choice", async () => {
+      const userDataPath = await createTempUserDataDir();
+      directories.add(userDataPath);
+      await writeDocument(userDataPath, {
+        version: 1,
+        settings: { releaseChannel: "stable", updates: { mode: "notify" } },
+        migrations: { legacyRendererSettingsImported: true, daemonStopOnQuitDefaultApplied: true },
+        futureSetting: { value: 7 },
+      });
+
+      const migrated = await createDesktopSettingsStore({
+        userDataPath,
+        appVersion: betaVersion,
+      }).get();
+      const persisted = JSON.parse(await readFile(settingsFilePath(userDataPath), "utf8"));
+      await createDesktopSettingsStore({ userDataPath, appVersion: betaVersion }).patch({
+        releaseChannel: "stable",
+      });
+      const chosen = await createDesktopSettingsStore({
+        userDataPath,
+        appVersion: betaVersion,
+      }).get();
+
+      expect(migrated.releaseChannel).toBe("beta");
+      expect(migrated.updates.mode).toBe("notify");
+      expect(persisted).toMatchObject({
+        settings: { releaseChannel: "beta" },
+        migrations: { betaChannelDefaultApplied: true },
+        futureSetting: { value: 7 },
+      });
+      expect(chosen.releaseChannel).toBe("stable");
+    });
+
+    it("keeps a Nightly choice when a beta build first reads the document", async () => {
+      const userDataPath = await createTempUserDataDir();
+      directories.add(userDataPath);
+      await writeDocument(userDataPath, {
+        version: 1,
+        settings: { releaseChannel: "nightly" },
+        migrations: { legacyRendererSettingsImported: true, daemonStopOnQuitDefaultApplied: true },
+      });
+
+      const settings = await createDesktopSettingsStore({
+        userDataPath,
+        appVersion: betaVersion,
+      }).get();
+      const persisted = JSON.parse(await readFile(settingsFilePath(userDataPath), "utf8"));
+
+      expect(settings.releaseChannel).toBe("nightly");
+      expect(persisted.migrations.betaChannelDefaultApplied).toBe(true);
+    });
+
+    it("leaves a Stable build's document untouched", async () => {
+      const userDataPath = await createTempUserDataDir();
+      directories.add(userDataPath);
+      const raw = await writeDocument(userDataPath, {
+        version: 1,
+        settings: { releaseChannel: "stable" },
+        migrations: { legacyRendererSettingsImported: true, daemonStopOnQuitDefaultApplied: true },
+      });
+
+      const settings = await createDesktopSettingsStore({
+        userDataPath,
+        appVersion: "0.22.4",
+      }).get();
+
+      expect(settings.releaseChannel).toBe("stable");
+      expect(await readFile(settingsFilePath(userDataPath), "utf8")).toBe(raw);
+    });
   });
 
   it("patches nested settings and leaves no temp files behind", async () => {
@@ -448,7 +551,7 @@ describe("desktop-settings", () => {
       settingsFilePath(userDataPath),
       JSON.stringify({
         version: 1,
-        settings: { releaseChannel: "beta", tray: { enabled: true } },
+        settings: { releaseChannel: "weekly", tray: { enabled: true } },
         migrations: { legacyRendererSettingsImported: true, daemonStopOnQuitDefaultApplied: true },
       }),
     );

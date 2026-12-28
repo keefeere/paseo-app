@@ -56,6 +56,7 @@ function manifest(version: string, fileName = `Paseo-${version}-arm64.zip`): str
 
 class FakeGitHub {
   private readonly releases: FakeRelease[] = [];
+  readonly requestedPaths: string[] = [];
 
   publishStable(version: string): void {
     this.releases.push({
@@ -65,6 +66,19 @@ class FakeGitHub {
         ["latest-mac.yml", manifest(version, `Paseo-${version}-arm64.zip`)],
         ["latest-linux.yml", manifest(version, "Paseo-x86_64.AppImage")],
         ["latest.yml", manifest(version, `Paseo-Setup-${version}.exe`)],
+      ]),
+    });
+  }
+
+  /** A fork `v<version>` prerelease, as desktop-release.yml publishes it for a `-beta.N` tag. */
+  publishBeta(version: string): void {
+    this.releases.push({
+      tag: `v${version}`,
+      prerelease: true,
+      assets: new Map([
+        ["beta-mac.yml", manifest(version, `Paseo-${version}-arm64.zip`)],
+        ["beta-linux.yml", manifest(version, "Paseo-x86_64.AppImage")],
+        ["beta.yml", manifest(version, `Paseo-Setup-${version}.exe`)],
       ]),
     });
   }
@@ -102,6 +116,7 @@ class FakeGitHub {
   }
 
   respond(url: URL): string {
+    this.requestedPaths.push(url.pathname);
     if (url.hostname !== "github.com") {
       throw new HttpError(404, `Unexpected host ${url.hostname}`);
     }
@@ -412,6 +427,63 @@ describe("updates across 30 pruned per-Nightly releases followed by a Stable", (
       );
     } finally {
       await fixture.cleanup();
+    }
+  });
+});
+
+describe("fork Beta channel", () => {
+  async function checkOn(
+    github: FakeGitHub,
+    channel: AppReleaseChannel,
+    installedVersion: string,
+    platform: NodeJS.Platform,
+  ): Promise<string> {
+    const updater = new HarnessUpdater(installedVersion, userDataPath, github, platform);
+    currentReader(channel)(updater);
+    try {
+      const result = await updater.checkForUpdates();
+      return result?.isUpdateAvailable ? `update ${result.updateInfo.version}` : "up to date";
+    } catch (error) {
+      return `error ${(error as { code?: string }).code ?? (error as Error).message}`;
+    }
+  }
+
+  // The fork feed publishes only `-beta.N` prereleases, so Stable has nothing to read there.
+  it("offers the next fork beta to Beta and never to Stable", async () => {
+    const github = new FakeGitHub();
+    github.publishBeta("0.22.3-beta.901");
+    github.publishBeta("0.22.4-beta.901");
+    github.publishBeta("0.22.4-beta.902");
+
+    expect(await checkOn(github, "beta", "0.22.3-beta.901", "linux")).toBe(
+      "update 0.22.4-beta.902",
+    );
+    expect(await checkOn(github, "beta", "0.22.4-beta.902", "linux")).toBe("up to date");
+    expect(await checkOn(github, "stable", "0.22.3-beta.901", "linux")).not.toMatch(/^update/);
+    expect(await checkOn(github, "nightly", "0.22.3-beta.901", "linux")).not.toMatch(/^update/);
+  });
+
+  it("takes a newer non-prerelease from the same feed on Beta", async () => {
+    const github = new FakeGitHub();
+    github.publishBeta("0.22.4-beta.901");
+    github.publishStable("0.22.5");
+
+    expect(await checkOn(github, "beta", "0.22.4-beta.901", "linux")).toBe("update 0.22.5");
+  });
+
+  it("reads the beta manifest each platform publishes", async () => {
+    const version = "0.22.4-beta.902";
+    for (const [platform, manifestName] of [
+      ["linux", "beta-linux.yml"],
+      ["darwin", "beta-mac.yml"],
+      ["win32", "beta.yml"],
+    ] as const) {
+      const github = new FakeGitHub();
+      github.publishBeta(version);
+      expect(await checkOn(github, "beta", "0.22.4-beta.901", platform)).toBe(`update ${version}`);
+      expect(github.requestedPaths).toContain(
+        `${RELEASES_PATH}/download/v${version}/${manifestName}`,
+      );
     }
   });
 });
