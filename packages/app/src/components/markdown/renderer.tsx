@@ -143,6 +143,8 @@ export interface MarkdownRendererProps extends MarkdownImageContext {
   softBreaks?: MarkdownSoftBreaks;
   /** Stable occurrence identity for workspace image acquisitions across virtualization remounts. */
   occurrenceKey?: string;
+  /** Extra actions in the native text selection menu, such as quoting into the composer. */
+  contextMenuItems?: ComponentProps<typeof EnrichedMarkdownText>["contextMenuItems"];
 }
 
 /** All Markdown surfaces share the same engine and source adaptation. */
@@ -303,6 +305,7 @@ const MarkdownPart = memo(function MarkdownPart({
   softBreaks = "break",
   commandHints = null,
   occurrenceKey: _occurrenceKey,
+  contextMenuItems,
   imageOccurrence,
   ephemeralOccurrence,
   ...imageContext
@@ -405,6 +408,7 @@ const MarkdownPart = memo(function MarkdownPart({
     onLinkPress: pressLink,
     onImagePress: pressImage,
     renderers: isWeb ? WEB_RENDERERS : undefined,
+    contextMenuItems: selectable ? contextMenuItems : undefined,
   } as const;
   return (
     <MarkdownStreamingContext.Provider value={streaming}>

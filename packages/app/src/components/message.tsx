@@ -7,6 +7,8 @@ import { TurnMetricsButton } from "@/components/turn-metrics";
 import { CompactMessageAttachments } from "@/components/message-attachments";
 import { MarkdownRenderer } from "@/components/markdown/renderer";
 import { CodeBlockActionsScope, type CodeBlockActionsSource } from "@/plugins/code-block-actions";
+import { appendMarkdownQuote } from "@/components/markdown/quote-selection";
+import { agentComposer } from "@/composer/agent-composer";
 import {
   isRewindableMessage,
   RewindMenu,
@@ -74,6 +76,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  Platform,
   Pressable,
   StyleProp,
   Text,
@@ -1029,6 +1032,31 @@ export const AssistantMessage = memo(function AssistantMessage({
   const revealedText = useRevealedText(renderedMessage.text, phase);
   const revealedMessage = renderFullContent ? renderedMessage.text : revealedText;
   const isFullyRevealed = revealedMessage.length === renderedMessage.text.length;
+  const quoteSelection = useStableEvent(({ text }: { text: string }) => {
+    if (!serverId) return;
+    const composer = agentComposer(serverId, agentId);
+    const prompt = appendMarkdownQuote(composer.getState().prompt, text);
+    if (prompt === null) return;
+    composer.setPrompt(prompt);
+    // The quote is in the draft whether or not the composer can take focus right now.
+    void composer
+      .focus({ selection: { start: prompt.length, end: prompt.length } })
+      .catch(() => undefined);
+  });
+  // iOS puts app actions in the text edit menu next to Copy.
+  const contextMenuItems = useMemo(
+    () =>
+      Platform.OS === "ios" && serverId
+        ? [
+            {
+              text: t("agentStream.quoteSelection"),
+              icon: "quote.opening",
+              onPress: quoteSelection,
+            },
+          ]
+        : undefined,
+    [quoteSelection, serverId, t],
+  );
   // A capped message hides its end, which may cut a code block, so none of its blocks is final.
   const isCodeFinal = phase === "complete" && isFullyRevealed && !renderedMessage.capped;
   const fullMessageByteLength = useMemo(
@@ -1083,6 +1111,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           serverId={serverId}
           occurrenceKey={occurrenceKey}
           itemTimestampMs={phase === "complete" ? timestamp : undefined}
+          contextMenuItems={contextMenuItems}
         />
       </CodeBlockActionsScope>
       {fullMessageByteLength !== null ? (
