@@ -347,6 +347,10 @@ openBrowser({ url, workspaceId: remoteWorkspaceId, serverId: remoteServerId });
 
 `serverId` 选择工作区的所有者。页面运行在你本地的桌面上，即使是远程工作区也是如此；`localhost` URL 指的是该桌面。
 
+#### 显示终端 {#reveal-a-terminal}
+
+`navigation.openTerminal({ workspaceId, terminalId, serverId? }): void` 会在工作区中显示一个已有的终端。还没有标签页的终端会在用户偏好的位置打开（**设置 → 布局 → 打开位置 → 打开终端**）；已有标签页的终端保持原位。它从不创建终端，也不运行命令。旧版客户端中它为 `undefined`，所以渲染该操作前请先检查它，并在用户按下时调用，而不是在渲染或 effect 中调用。它会抛出与 `openBrowser` 相同的 `workspaceId is required.` 和 `Workspace is unavailable on the requested host.` 错误；终端 ID 为空时抛出 `terminalId is required.`。
+
 #### 错误与拒绝 {#errors-and-refusal}
 
 | 条件                                                | 结果                                                                   |
@@ -2410,6 +2414,55 @@ export default function contribute(client: PluginClientContext) {
     stopFooter();
     stopScreen();
   };
+}
+```
+
+## 代码块操作 {#code-block-actions}
+
+`client.addCodeBlockActions({ id, languages, Component })` 会在插件所在主机的助手消息中，于围栏代码块下方注册控件，并返回一个清理函数。Paseo 继续负责渲染、高亮和复制代码；你的组件为代码添加操作，例如在终端中运行一个 shell 代码块。`languages` 列出围栏语言，与围栏信息的第一个单词进行不区分大小写的匹配（` ```bash title ` 即 `bash`）。
+
+`Component` 接收 `PluginCodeBlockActionsProps`：
+
+| 字段                                    | 含义                                                            |
+| --------------------------------------- | --------------------------------------------------------------- |
+| `theme`、`host`、`layout`、`navigation` | 与 `PluginScreenProps` 中相同。                                 |
+| `agentId`、`messageId`                  | 对话所属的 Agent，以及代码块所在的助手消息。                    |
+| `blockIndex`                            | 代码块在该消息所有代码块中的位置，任何语言的代码块都会计入。    |
+| `code`                                  | 去掉末尾换行的代码块内容。                                      |
+| `language`                              | 小写的围栏语言，是 `languages` 中的一项。                       |
+| `phase`                                 | 代码仍可能变化时为 `"streaming"`，之后为 `"complete"`。         |
+| `openScreen(input)`                     | 打开本插件的一个界面：`{ screenId, params? }`。未知 ID 会抛错。 |
+
+不要运行 `phase` 为 `"streaming"` 的代码块：Agent 可能仍在编写它。消息过长、无法完整渲染时，所有代码块都保持 `"streaming"`，因为隐藏的结尾可能截断某个代码块。
+
+按主机、`agentId`、`messageId` 和 `blockIndex` 保存每个代码块的状态。代码块滚出视图时组件会卸载，滚回时再次挂载，所以请把运行状态放在组件之外，也绝不要因为组件挂载就执行任何操作。每个组件都在自己的错误边界中渲染；抛错时不渲染任何内容，代码保持原样。
+
+在 iOS 和 Android 上，操作只出现在消息顶层的代码块上。列表或引用中的代码块不带操作，原生文本选择也无法跨过带操作的代码块。
+
+早于此 API 的应用没有 `addCodeBlockActions`，所以调用前请先检查 `if (!client.addCodeBlockActions) return () => {};`，与[聊天底部栏项](#chat-footer-items)相同。
+
+```tsx
+import type { PluginClientContext, PluginCodeBlockActionsProps } from "@getpaseo/plugin/client";
+import { Pressable, Text } from "react-native";
+
+function CopyCommand({ code, phase, theme }: PluginCodeBlockActionsProps) {
+  const ready = phase === "complete";
+  return (
+    <Pressable disabled={!ready} onPress={() => console.info("run", code)}>
+      <Text style={{ color: ready ? theme.colors.foreground : theme.colors.foregroundMuted }}>
+        Run in terminal
+      </Text>
+    </Pressable>
+  );
+}
+
+export default function contribute(client: PluginClientContext) {
+  if (!client.addCodeBlockActions) return () => {};
+  return client.addCodeBlockActions({
+    id: "run",
+    languages: ["bash", "sh", "shell"],
+    Component: CopyCommand,
+  });
 }
 ```
 
