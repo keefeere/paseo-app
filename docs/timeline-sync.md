@@ -45,6 +45,13 @@ deleting the agent, or a provider removing one of its own children, deletes hist
   prompt. Existing replies, including partial replies, stay as recorded. If the prompts differ,
   for example because the provider stored expanded attachment text, the chat stays unchanged and
   Paseo reports a mismatch. A provider child Paseo already holds, listed or retired, is never imported again.
+- **Prompt images** stay out of the comparison. A prompt sent to a model without image input is
+  stored as the provider saw it, with an `[Image available at: <path>]` line per image. Rows sent to
+  clients turn those lines back into the prompt's images when the path is a content-hash file under
+  `$PASEO_HOME/paseo-attachments` (`agent/materialized-image-hints.ts`), so stored text still
+  matches provider history. Pi import writes the images a prompt carried inline to that directory.
+  It skips a prompt that has only images, as upstream does, because adding one would change the
+  prompts Reload compares.
 - **Archive and reload** keep the history and the provider children. An archived chat reads them
   without its provider. Opening a stored agent that has no provider session to resume starts its
   first session on the same history.

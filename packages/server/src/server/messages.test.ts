@@ -1,9 +1,29 @@
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import type { AgentStreamEvent } from "./agent/agent-sdk-types.js";
 import { SessionInboundMessageSchema, serializeAgentStreamEvent } from "./messages.js";
+import { resolvePaseoHome } from "./paseo-home.js";
 
 describe("serializeAgentStreamEvent", () => {
+  test("sends a user prompt's paseo-attachments image hint as its image", () => {
+    const hash = "a".repeat(64);
+    const imagePath = path.join(resolvePaseoHome(), "paseo-attachments", `${hash}.webp`);
+    const serialized = serializeAgentStreamEvent({
+      type: "timeline",
+      provider: "pi",
+      item: { type: "user_message", text: `look\n\n[Image available at: ${imagePath}]` },
+    });
+    expect(serialized).toMatchObject({
+      type: "timeline",
+      item: {
+        type: "user_message",
+        text: "look",
+        images: [{ id: hash, fileName: `${hash}.webp`, mimeType: "image/webp", path: imagePath }],
+      },
+    });
+  });
+
   test("preserves daemon turn identity on lifecycle events", () => {
     expect(
       serializeAgentStreamEvent({

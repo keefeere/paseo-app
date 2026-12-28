@@ -11,8 +11,11 @@ import type { MeasuredStep } from "../turn-metrics.js";
 import { piReplayedTurns } from "./metrics.js";
 import {
   materializeProviderImage,
+  MAX_PROVIDER_IMAGE_BYTES,
   renderProviderImageOutputAsAssistantMarkdown,
 } from "../provider-image-output.js";
+import { materializedImageAsUploadedImage } from "../../materialized-image-hints.js";
+import type { UploadedImage } from "@getpaseo/protocol/agent-types";
 import {
   createPiExtensionHost,
   type PiExtensionEventOutput,
@@ -49,7 +52,14 @@ export interface PiHistoryMapperHooks {
   paseoToolNames?: ReadonlySet<string>;
   /** Whether the agent may still be executing the transcript's last tool calls. */
   isAgentRunning?: () => boolean;
+  /** A user image the replay could not write to disk; the row keeps its text. */
+  onUserImageError?: (error: unknown) => void;
 }
+
+// Fork: each replayed user image is hashed and written once, so one replay caps the count as well
+// as the decoded size. Past the cap rows keep their text and earlier images.
+const MAX_REPLAY_USER_IMAGES = 64;
+const MAX_REPLAY_USER_IMAGE_CHARACTERS = Math.ceil(MAX_PROVIDER_IMAGE_BYTES / 3) * 4;
 
 function isTextContentBlock(block: unknown): block is PiTextContent {
   return (
@@ -79,6 +89,8 @@ export class PiHistoryMapper {
   private readonly pendingToolCalls = new Map<string, PiTrackedToolCall>();
   private readonly hydrations: Promise<AgentStreamEvent[]>[] = [];
   private userIndex = 0;
+  private remainingUserImages = MAX_REPLAY_USER_IMAGES;
+  private remainingUserImageCharacters = MAX_REPLAY_USER_IMAGE_CHARACTERS;
   private assistantIndex = 0;
   private customIndex = 0;
 
@@ -97,7 +109,7 @@ export class PiHistoryMapper {
         case "user":
           // A later user message proves earlier calls without a result can no longer be running.
           events.push(...(await this.settleInterruptedToolCalls()));
-          events.push(...this.mapUserMessage(message));
+          events.push(...(await this.mapUserMessage(message)));
           break;
         case "custom":
           events.push(...this.mapCustomMessage(message));
@@ -143,13 +155,17 @@ export class PiHistoryMapper {
     return events;
   }
 
-  private mapUserMessage(message: Extract<PiAgentMessage, { role: "user" }>): AgentStreamEvent[] {
+  private async mapUserMessage(
+    message: Extract<PiAgentMessage, { role: "user" }>,
+  ): Promise<AgentStreamEvent[]> {
     const text = getUserMessageText(message.content);
     this.userIndex += 1;
+    // A prompt with no text is not a prompt Paseo compares on reload, so it stays out of history.
     if (!text) {
       return [];
     }
     const userEntry = this.userEntries[this.userIndex - 1];
+    const images = await this.materializeUserImages(message.content);
     return [
       {
         type: "timeline",
@@ -158,9 +174,36 @@ export class PiHistoryMapper {
           type: "user_message",
           text,
           ...(userEntry ? { messageId: userEntry.id } : {}),
+          ...(images.length > 0 ? { images } : {}),
         },
       },
     ];
+  }
+
+  /** Fork: the images Pi kept inline in a user prompt, as files the app can show. */
+  private async materializeUserImages(
+    content: Extract<PiAgentMessage, { role: "user" }>["content"],
+  ): Promise<UploadedImage[]> {
+    const images: UploadedImage[] = [];
+    if (!Array.isArray(content)) return images;
+    for (const block of content) {
+      if (isTextContentBlock(block) || block?.type !== "image") continue;
+      const { data, mimeType } = block;
+      if (typeof data !== "string" || !data || !mimeType?.startsWith("image/")) continue;
+      if (this.remainingUserImages === 0 || data.length > this.remainingUserImageCharacters) {
+        break;
+      }
+      this.remainingUserImages -= 1;
+      this.remainingUserImageCharacters -= data.length;
+      try {
+        const { path } = await materializeProviderImage({ data, mimeType });
+        const image = materializedImageAsUploadedImage(path);
+        if (image) images.push(image);
+      } catch (error) {
+        this.hooks.onUserImageError?.(error);
+      }
+    }
+    return images;
   }
 
   private mapCustomMessage(

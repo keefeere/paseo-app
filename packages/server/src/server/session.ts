@@ -400,6 +400,7 @@ import {
 } from "./project-directory-service.js";
 import { runGitCommand } from "../utils/run-git-command.js";
 import { CreateAgentLifecycleDispatch } from "./agent/create-agent-lifecycle-dispatch.js";
+import { recoverTimelineItemImages } from "./agent/materialized-image-hints.js";
 import { resolveWorktreeSourceCwd } from "./workspace-source.js";
 
 type ProviderSubagentManagerEvent = Extract<
@@ -10530,7 +10531,8 @@ export class Session {
             const payloadEntry = {
               // A row keeps the provider that wrote it; older rows have none.
               provider: entry.provider ?? historyProvider,
-              item: entry.item,
+              // Fork: a prompt stored with `[Image available at: …]` lines shows as its images.
+              item: recoverTimelineItemImages(entry.item),
               timestamp: entry.timestamp,
               seqStart: entry.seqStart,
               seqEnd: entry.seqEnd,

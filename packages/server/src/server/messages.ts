@@ -1,6 +1,7 @@
 import type { ManagedAgent } from "./agent/agent-manager.js";
 import { toAgentPayload } from "./agent/agent-projections.js";
 import type { AgentStreamEvent } from "./agent/agent-sdk-types.js";
+import { recoverTimelineItemImages } from "./agent/materialized-image-hints.js";
 import type { AgentSnapshotPayload, AgentStreamEventPayload } from "@getpaseo/protocol/messages";
 import { AgentStreamEventPayloadSchema as AgentStreamEventPayloadRuntimeSchema } from "@getpaseo/protocol/messages";
 
@@ -35,5 +36,9 @@ export function serializeAgentStreamEvent(event: AgentStreamEvent): AgentStreamE
     });
   }
 
+  if (event.type === "timeline") {
+    // Fork: a prompt stored with `[Image available at: …]` lines reaches clients as its images.
+    return validateStreamEventPayload({ ...event, item: recoverTimelineItemImages(event.item) });
+  }
   return validateStreamEventPayload(event);
 }

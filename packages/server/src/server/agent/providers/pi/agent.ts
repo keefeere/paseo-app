@@ -87,6 +87,7 @@ import {
   renderProviderImageOutputAsAssistantMarkdown,
   type ProviderImageOutput,
 } from "../provider-image-output.js";
+import { formatMaterializedImageHint } from "../../materialized-image-hints.js";
 import { PiCliRuntime } from "./cli-runtime.js";
 import {
   createPiExtensionHost,
@@ -413,7 +414,7 @@ async function renderTextOnlyImageHint(image: { data: string; mimeType: string }
       data: image.data,
       mimeType: image.mimeType,
     });
-    return `[Image available at: ${materialized.path}]`;
+    return formatMaterializedImageHint(materialized.path);
   } catch (error) {
     return `[Image attachment omitted: failed to write local file (${toDiagnosticErrorMessage(error)})]`;
   }
@@ -1638,6 +1639,7 @@ export class PiRpcAgentSession implements AgentSession {
         {
           ...(this.paseoToolNames ? { paseoToolNames: this.paseoToolNames } : {}),
           isAgentRunning: () => this.activeTurnId !== null || this.activeTurnStarted,
+          onUserImageError: (err) => this.logger.warn({ err }, "Failed to replay a Pi user image"),
         },
         // At most eight 2 MiB child files per replay; later cards retain their summaries.
         createPiExtensionHost(this.logger, undefined, 16 * 1024 * 1024, this.mcpServerNames()),

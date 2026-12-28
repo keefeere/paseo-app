@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect, test, vi } from "vitest";
 
 import { createTestLogger } from "../../test-utils/test-logger.js";
+import { resolvePaseoHome } from "../paseo-home.js";
 import { AgentManager } from "./agent-manager.js";
 import { AgentNotFoundError, ensureAgentLoaded, loadAgentHistory } from "./agent-loading.js";
 import { startAgentRun } from "./agent-prompt.js";
@@ -657,3 +658,26 @@ test.each(["mode", "thinking", "rewind"])(
   },
   30000,
 );
+
+// Fork: a prompt stored as a text-only model saw it reads back with the user's image.
+test("timeline fetches show a stored paseo-attachments image hint as the prompt's image", async () => {
+  const ctx = await createDaemonTestContext();
+  const cwd = await mkdtemp(path.join(tmpdir(), "timeline-image-hint-"));
+  try {
+    const hash = "b".repeat(64);
+    const imagePath = path.join(resolvePaseoHome(), "paseo-attachments", `${hash}.png`);
+    const agent = await ctx.client.createAgent({ provider: "codex", cwd });
+    await ctx.client.sendMessage(agent.id, `what is this?\n\n[Image available at: ${imagePath}]`);
+    expect((await ctx.client.waitForFinish(agent.id, 15000)).status).toBe("idle");
+    const timeline = await ctx.client.fetchAgentTimeline(agent.id);
+    const prompt = timeline.entries.find((entry) => entry.item.type === "user_message");
+    expect(prompt?.item).toMatchObject({
+      type: "user_message",
+      text: "what is this?",
+      images: [{ id: hash, fileName: `${hash}.png`, mimeType: "image/png", path: imagePath }],
+    });
+  } finally {
+    await ctx.cleanup();
+    await rm(cwd, { recursive: true, force: true });
+  }
+}, 30000);

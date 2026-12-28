@@ -5,6 +5,7 @@ import path from "node:path";
 import { parseLocalImagePath } from "@getpaseo/protocol/path-utils";
 
 import { resolvePaseoHome } from "../../paseo-home.js";
+import { MATERIALIZED_IMAGE_DIR_NAME } from "../materialized-image-hints.js";
 import type { AgentTimelineItem } from "../agent-sdk-types.js";
 
 export interface ProviderImageOutput {
@@ -19,7 +20,7 @@ export interface MaterializedProviderImage {
   path: string;
 }
 
-const PROVIDER_IMAGE_ATTACHMENT_DIR = "paseo-attachments";
+const PROVIDER_IMAGE_ATTACHMENT_DIR = MATERIALIZED_IMAGE_DIR_NAME;
 const PRIVATE_ATTACHMENT_DIR_MODE = 0o700;
 const MATERIALIZED_IMAGE_FILE_MODE = 0o600;
 

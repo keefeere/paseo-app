@@ -94,6 +94,7 @@ import { ompSkillPromptUserText, shouldDisplayOmpCustomMessage } from "./custom-
 import { getUserMessageText } from "./message-history.js";
 import { mapOmpSystemNoticeToNotification } from "./system-notice.js";
 import { materializeProviderImage } from "../provider-image-output.js";
+import { formatMaterializedImageHint } from "../../materialized-image-hints.js";
 import { OmpCliRuntime } from "./cli-runtime.js";
 import { createOmpInstallation } from "./installation.js";
 import { listOmpImportableSessions, readOmpImportSessionConfig } from "./session-descriptor.js";
@@ -366,7 +367,7 @@ async function renderTextOnlyImageHint(image: { data: string; mimeType: string }
       data: image.data,
       mimeType: image.mimeType,
     });
-    return `[Image available at: ${materialized.path}]`;
+    return formatMaterializedImageHint(materialized.path);
   } catch (error) {
     return `[Image attachment omitted: failed to write local file (${toDiagnosticErrorMessage(error)})]`;
   }

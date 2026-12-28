@@ -127,6 +127,8 @@ describe("Pi history mapper", () => {
         item: {
           type: "user_message",
           text: "read this\n\nthen answer",
+          // Fork: the prompt's inline image replays as a file the app shows.
+          images: [expect.objectContaining({ mimeType: "image/png", size: 0 })],
         },
       },
       {
@@ -777,5 +779,47 @@ test("keeps a failed grep diagnostic only in the error on replay", async () => {
       error: "Missing path\nCheck directory",
       detail: { type: "search", query: "needle", content: undefined },
     },
+  });
+});
+
+describe("Pi user image replay", () => {
+  test("shows the images Pi kept inline in a user prompt as files", async () => {
+    const events = await collectHistory(
+      [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "what is this?" },
+            { type: "image", data: "aGVsbG8=", mimeType: "image/png" },
+          ],
+        },
+      ],
+      [{ id: "u1", text: "what is this?" }],
+    );
+    const row = events.find(
+      (event) => event.type === "timeline" && event.item.type === "user_message",
+    );
+    if (row?.type !== "timeline" || row.item.type !== "user_message") throw new Error("no row");
+    expect(row.item).toMatchObject({ text: "what is this?", messageId: "u1" });
+    const images = (row.item as { images?: { path: string; mimeType: string }[] }).images ?? [];
+    expect(images).toHaveLength(1);
+    expect(images[0].mimeType).toBe("image/png");
+    const { readFile } = await import("node:fs/promises");
+    expect(await readFile(images[0].path)).toEqual(Buffer.from("hello"));
+  });
+
+  test("keeps an image-only prompt out of history so reload compares the same prompts", async () => {
+    const events = await collectHistory([
+      { role: "user", content: [{ type: "image", data: "aGVsbG8=", mimeType: "image/png" }] },
+    ]);
+    expect(events.filter((event) => event.item?.type === "user_message")).toEqual([]);
+  });
+
+  test("keeps the provider's text, image hint included, for reload comparison", async () => {
+    const text = "look\n\n[Image available at: /x/paseo-attachments/a.png]";
+    const events = await collectHistory([{ role: "user", content: text }]);
+    expect(events).toContainEqual(
+      expect.objectContaining({ item: expect.objectContaining({ type: "user_message", text }) }),
+    );
   });
 });
