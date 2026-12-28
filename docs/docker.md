@@ -74,7 +74,8 @@ services:
 
 The base image does not preinstall Claude Code, Codex, OpenCode, Copilot, Pi, or
 other agent CLIs. That keeps the default image small and avoids coupling Paseo
-releases to third-party agent release cycles.
+releases to third-party agent release cycles. In the fork's agent child image,
+agent CLIs install under `/opt/agent-cli` (commit `cd3e1cda7`).
 
 Create a child image for the agents you use:
 

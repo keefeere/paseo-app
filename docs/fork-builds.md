@@ -5,13 +5,13 @@ This checkout is the keefeere/paseo-app fork of getpaseo/paseo. These rules cove
 ## Branches
 
 - The fork's work branch is `fork-v0.22.3`. It merges upstream `v0.22.4` (`da89e22a6`), and the fork changes are re-implemented on top of it.
-- `origin/main` is still the old fork line, built on upstream `eadd7c21b`, with the last release at `v0.18.2-beta.902`. **Open decision:** how `fork-v0.22.3` replaces `main`. Until that's decided, "the release branch" below means `fork-v0.22.3`.
-- The work branch still carries the `0.22.3-beta.901` stamp (`63edc7d39`). On a release branch you normally keep the unstamped upstream version and put the stamp on a build branch only.
+- `main` moves to the new line without rewriting history: the orchestrator makes a `git merge -s ours origin/main` commit on `fork-v0.22.3`, then fast-forwards `main` to it. Builds come from `main` again.
+- Keep the unstamped upstream version on the release branch; put the stamp on a build branch only.
 
 ## Rules
 
 - Start upstreamable features on focused branches from `upstream/main`, so you can open an upstream PR straight from the feature branch. Keep host-specific tooling out of this repository.
-- Build only from the release branch. Merge feature branches into it first. Never build from a feature branch or from a mix of branches.
+- Build only from `main`. Merge feature branches into `fork-v0.22.3` first. Never build from a feature branch or from a mix of branches.
 - Before a build, merge the latest published upstream stable tag into the release branch and resolve conflicts there. Keep the fork changes. Do not merge unreleased `upstream/main` into the release track. Never reset or rewrite existing history.
 - Port a fork change by adapting it to the current upstream files. A cherry-pick of an old fork commit can replace a whole file with an old snapshot and drop upstream work, as happened to syntax highlighting (`5589177da`). After every port, check `git diff --stat v<base>` for the files it touches.
 - Desktop and Docker come from the same commit, so both report the same version.
@@ -37,7 +37,7 @@ A `v*` tag push starts Desktop Release, Docker and NPM Release. NPM Release skip
 
 The v0.22.4 Desktop Release checks provenance before it publishes: the run must be at the commit that `refs/tags/<tag>` points to. A dispatch from a build branch with `publish=true` therefore fails before upload, so publishing starts from the tag: a tag push, or a dispatch with `--ref v<version>`. A dispatch with `publish=false` still works from a build branch.
 
-**Open decision:** the fork release skill still says never to push `v*` tags and to publish through a dispatch from the build branch. Decide whether a tag push on the stamped commit becomes the release path. `v0.22.3-beta.901` was released that way.
+Publishing works "as before", via tag push: push only an annotated `v<X.Y.Z>-beta.N` tag on the stamped build-branch commit, then `git push origin v<version>`. The tag push starts Desktop Release (Linux only on the fork) and Docker. Never push tags on `main`, never other `v*` tags. The old "never push `v*` tags" rule is replaced.
 
 ## Version
 
@@ -66,7 +66,7 @@ The v0.22.4 updater has only two channels:
 - `stable` reads the latest non-prerelease GitHub release (`latest-linux.yml`).
 - `nightly` reads `v*-nightly.*` prereleases.
 
-A fork `X.Y.Z-beta.N` tag publishes a prerelease with `beta-linux.yml`, and neither channel reads it. So installed v0.22.x fork builds do not update to fork betas. **Open decision:** publish fork releases as non-prerelease `latest`, or bring back a beta channel in the fork updater.
+A fork `X.Y.Z-beta.N` tag publishes a prerelease with `beta-linux.yml`. The porter is restoring the beta channel in the fork updater (upstream #13290 replaced it with nightly), so installed fork builds will update through the beta channel.
 
 ## iOS SideStore
 
@@ -78,7 +78,7 @@ Dispatch `ios-sidestore.yml` from the release branch with `release_number`. Befo
 
 ## Build
 
-1. On a branch from the release branch, set the build version, then commit `chore(build): stamp v<version> (upstream <base>)`:
+1. On a branch from `main`, set the build version, then commit `chore(build): stamp v<version> (upstream <base>)`:
    ```bash
    node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync("package.json"));p.version="<version>";fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
    npm run version:sync-internal
@@ -86,13 +86,14 @@ Dispatch `ios-sidestore.yml` from the release branch with `release_number`. Befo
    ```
    `version:sync-internal` rewrites every workspace package and every internal `@getpaseo/*` dependency, and the install rewrites `package-lock.json`. Commit all of it together. CI uses `npm ci`, which fails if the lockfile still has the unstamped versions.
 2. Push to `build/v<version>`. Pushes to branches other than `main` start no workflows.
-3. Desktop artifact: `gh workflow run desktop-release.yml -R keefeere/paseo-app --ref build/v<version> -f tag=v<version> -f platform=linux -f checkout_ref=<sha> -f publish=false`. The AppImage is the `desktop-linux` artifact. Download it with `gh run download <run> -n desktop-linux -D ~/Downloads/paseo-<version>`; without `-D` it extracts 700 MB into the current directory. To publish, see [Publishing and tags](#publishing-and-tags).
-4. Docker: `gh workflow run docker.yml -R keefeere/paseo-app --ref build/v<version> -f export_image=true -f checkout_ref=<full-sha> -f paseo_version=<version> -f publish=false`.
+3. Push the annotated tag: `git tag -a v<version> -m "<version> fork build (upstream v<base>)" <stamped-sha>` then `git push origin v<version>`. This starts Desktop Release and Docker.
+4. Desktop artifact: `gh workflow run desktop-release.yml -R keefeere/paseo-app --ref build/v<version> -f tag=v<version> -f platform=linux -f checkout_ref=<sha> -f publish=false`. The AppImage is the `desktop-linux` artifact. Download it with `gh run download <run> -n desktop-linux -D ~/Downloads/paseo-<version>`; without `-D` it extracts 700 MB into the current directory. To publish, see [Publishing and tags](#publishing-and-tags).
+5. Docker export (optional): `gh workflow run docker.yml -R keefeere/paseo-app --ref build/v<version> -f export_image=true -f checkout_ref=<full-sha> -f paseo_version=<version> -f publish=false`.
    - Dispatch from a v0.22.4-based ref. The export job checks the daemon version under `/opt/paseo`, and the old line's `docker.yml` checks the old install path.
    - Add `-f with_agents=true` to also export the agent-CLI child image (`paseo-agents-<version>.tar.gz`, from `docker/Dockerfile.agents.example`).
    - Download `paseo-image`, verify `SHA256SUMS`, and load the archive with `docker load`.
    - Match the image ID and source commit against `image-metadata.txt`. That ID is the config blob digest from the archive manifest, which is the ID `docker load` assigns. Docker 28 on the runner reports a different digest from `image inspect .Id`, so never verify against a locally inspected ID.
-5. Host-specific tools and deployment automation stay on the target host, outside this public repository. Build the local image from the verified CI base, deploy through the host's container manager, and keep the existing persistent data.
+6. Host-specific tools and deployment automation stay on the target host, outside this public repository. Build the local image from the verified CI base, deploy through the host's container manager, and keep the existing persistent data.
    - An update restarts the daemon and stops its agents. A manual update needs explicit restart approval. Enabling a scheduled updater authorizes later updates within that schedule.
    - Run the updater on the host, so that health checks and rollback survive the agent container's restart.
 
