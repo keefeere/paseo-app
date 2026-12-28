@@ -95,6 +95,14 @@ function resolveVariant(appVariant, isAndroidNightly) {
   }
 
   const variants = {
+    // Fork: the SideStore build installs beside the App Store app, so it has its own
+    // bundle id, URL scheme and slug. See docs/fork-builds.md.
+    sidestore: {
+      name: "Paseo Fork",
+      packageId: "com.keefeere.paseo",
+      scheme: "paseo-fork",
+      slug: "paseo-fork",
+    },
     production: {
       name: "Paseo",
       packageId: "sh.paseo",
@@ -124,6 +132,43 @@ function resolveVariant(appVariant, isAndroidNightly) {
   return variants[appVariant] ?? variants.production;
 }
 
+// Fork: SideStore builds take an independent release number (folded into the patch
+// version) and build number, so a reinstall can move forward without a new base release.
+function resolveSidestoreVersion(appVersion) {
+  const releaseNumber = readTrimmedEnv("PASEO_SIDESTORE_RELEASE_NUMBER");
+  const buildNumber = readTrimmedEnv("PASEO_SIDESTORE_BUILD_NUMBER");
+  if (releaseNumber && !/^[1-9]\d{0,2}$/.test(releaseNumber)) {
+    throw new Error("PASEO_SIDESTORE_RELEASE_NUMBER must be an integer from 1 to 999");
+  }
+  if (
+    buildNumber &&
+    (!/^[1-9]\d*$/.test(buildNumber) || !Number.isSafeInteger(Number(buildNumber)))
+  ) {
+    throw new Error("PASEO_SIDESTORE_BUILD_NUMBER must be a positive safe integer");
+  }
+  const [major, minor, patch] = appVersion.split(".").map(Number);
+  return {
+    shortVersion: releaseNumber
+      ? `${major}.${minor}.${patch * 1000 + Number(releaseNumber)}`
+      : undefined,
+    buildNumber,
+  };
+}
+
+function resolveIdentity(appVariant, variant, appConfigVersion) {
+  const sidestore =
+    appVariant === "sidestore" ? resolveSidestoreVersion(appConfigVersion.version) : null;
+  const iosBuildNumber = sidestore?.buildNumber ?? appConfigVersion.native?.iosBuildNumber;
+  return {
+    slug: variant.slug ?? "voice-mobile",
+    scheme: variant.scheme ?? "paseo",
+    infoPlist: sidestore?.shortVersion
+      ? { CFBundleShortVersionString: sidestore.shortVersion }
+      : {},
+    ios: iosBuildNumber ? { buildNumber: iosBuildNumber } : {},
+  };
+}
+
 module.exports = ({ config } = {}) => {
   const appVariant = process.env.APP_VARIANT ?? "production";
   const isFdroidBuild = process.env.PASEO_FDROID_BUILD === "1";
@@ -144,14 +189,15 @@ module.exports = ({ config } = {}) => {
     iosNightly: isIosNightly,
     androidNightly: isAndroidNightly,
   });
+  const identity = resolveIdentity(appVariant, variant, appConfigVersion);
 
   return {
     name: variant.name,
-    slug: "voice-mobile",
+    slug: identity.slug,
     version: appConfigVersion.version,
     orientation: "default",
     icon: "./assets/images/icon.png",
-    scheme: "paseo",
+    scheme: identity.scheme,
     userInterfaceStyle: "automatic",
     newArchEnabled: true,
     ios: {
@@ -160,14 +206,13 @@ module.exports = ({ config } = {}) => {
       infoPlist: {
         NSMicrophoneUsageDescription: "This app needs access to the microphone for voice commands.",
         ITSAppUsesNonExemptEncryption: false,
+        ...identity.infoPlist,
       },
       bundleIdentifier: variant.packageId,
       ...(variant.googleServiceInfoPlist
         ? { googleServicesFile: variant.googleServiceInfoPlist }
         : {}),
-      ...(appConfigVersion.native?.iosBuildNumber
-        ? { buildNumber: appConfigVersion.native.iosBuildNumber }
-        : {}),
+      ...identity.ios,
     },
     android: {
       adaptiveIcon: {

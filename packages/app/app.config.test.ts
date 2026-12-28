@@ -143,6 +143,51 @@ it("allows all orientations on iPhone and iPad", async () => {
   }
 }, 30_000);
 
+describe("SideStore app variant", () => {
+  const keys = ["APP_VARIANT", "PASEO_SIDESTORE_BUILD_NUMBER", "PASEO_SIDESTORE_RELEASE_NUMBER"];
+  const original = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  const resolveConfig = require("./app.config.js");
+
+  afterEach(() => {
+    for (const key of keys) {
+      if (original[key] === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = original[key];
+      }
+    }
+  });
+
+  it("installs beside the App Store app with its own release and build numbers", () => {
+    process.env.APP_VARIANT = "sidestore";
+    process.env.PASEO_SIDESTORE_RELEASE_NUMBER = "7";
+    process.env.PASEO_SIDESTORE_BUILD_NUMBER = "42";
+    const config = resolveConfig({ config: { version: "0.22.4" } });
+    expect(config.ios.bundleIdentifier).toBe("com.keefeere.paseo");
+    expect(config.scheme).toBe("paseo-fork");
+    expect(config.slug).toBe("paseo-fork");
+    expect(config.ios.infoPlist.CFBundleShortVersionString).toBe("0.22.4007");
+    expect(config.ios.buildNumber).toBe("42");
+  });
+
+  it("rejects a release number outside 1 to 999", () => {
+    process.env.APP_VARIANT = "sidestore";
+    process.env.PASEO_SIDESTORE_RELEASE_NUMBER = "1000";
+    expect(() => resolveConfig({ config: { version: "0.22.4" } })).toThrow(
+      "PASEO_SIDESTORE_RELEASE_NUMBER must be an integer from 1 to 999",
+    );
+  });
+
+  it("keeps the production identity for other variants", () => {
+    delete process.env.APP_VARIANT;
+    const config = resolveConfig({ config: { version: "0.22.4" } });
+    expect(config.ios.bundleIdentifier).toBe("sh.paseo");
+    expect(config.scheme).toBe("paseo");
+    expect(config.slug).toBe("voice-mobile");
+    expect(config.ios.infoPlist.CFBundleShortVersionString).toBeUndefined();
+  });
+});
+
 // Scene startup is the integration boundary for the iOS keyboard window.
 describe("hardware keyboard scene integration", () => {
   it("installs observation after Expo creates the scene window and is idempotent", () => {

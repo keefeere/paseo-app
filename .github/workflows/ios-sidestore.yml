@@ -1,0 +1,58 @@
+name: Build SideStore iOS IPA
+
+# Fork: builds the unsigned SideStore IPA (bundle com.keefeere.paseo) on the
+# owner's self-hosted Mac. See docs/fork-builds.md.
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "Optional SideStore iOS build number"
+        required: false
+        type: string
+      release_number:
+        description: "Optional SideStore release number (1–999)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: [self-hosted, macos-paseo-ios]
+    timeout-minutes: 120
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Configure isolated build tools
+        run: |
+          echo "DEVELOPER_DIR=$HOME/Downloads/Xcode.app/Contents/Developer" >> "$GITHUB_ENV"
+          echo "LANG=en_US.UTF-8" >> "$GITHUB_ENV"
+          echo "LC_ALL=en_US.UTF-8" >> "$GITHUB_ENV"
+          echo "$HOME/paseo-ios-tools/node-v22.23.5-darwin-x64/bin" >> "$GITHUB_PATH"
+          echo "$HOME/paseo-ios-tools/ruby-3.3.11/bin" >> "$GITHUB_PATH"
+          echo "$HOME/local/bin" >> "$GITHUB_PATH"
+      - name: Check toolchain
+        run: |
+          node --version
+          ruby --version
+          pod --version
+          xcodebuild -version
+          xcrun swift --version
+          df -h .
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+        env:
+          ONNXRUNTIME_NODE_INSTALL: skip
+      - name: Build unsigned IPA
+        run: bash scripts/build-ios-sidestore.sh
+        env:
+          PASEO_SIDESTORE_BUILD_NUMBER: ${{ inputs.build_number }}
+          PASEO_SIDESTORE_RELEASE_NUMBER: ${{ inputs.release_number }}
+      - name: Upload IPA
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: paseo-ios-sidestore
+          path: artifacts/ios-sidestore/
+          if-no-files-found: error
+          retention-days: 3
