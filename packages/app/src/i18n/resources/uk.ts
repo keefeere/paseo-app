@@ -182,7 +182,18 @@ export const uk = {
         all: "Усі",
         workspaces: "Воркспейси",
         archived: "Архів",
+        messages: "Повідомлення",
         actions: "Дії",
+      },
+      messages: {
+        title: "Повідомлення",
+        placeholder: "Пошук у повідомленнях чатів...",
+        searching: "Шукаю повідомлення…",
+        typeToSearch:
+          "Введіть щонайменше 2 символи, щоб шукати в повідомленнях чатів. Фразу в лапках шукаю дослівно.",
+        updateHost: "Оновіть хост, щоб шукати в повідомленнях чатів.",
+        fromUser: "Ви",
+        fromAgent: "Агент",
       },
       newAgent: "Новий агент",
       searchFiles: "Пошук файлів",
@@ -377,6 +388,7 @@ export const uk = {
     empty: "Почніть розмову з цим агентом...",
     scrollToBottom: "Прокрутити донизу",
     historyLoadFailed: "Не вдалося завантажити історію агента",
+    quoteSelection: "Цитувати",
     messageCapped: "Це повідомлення обрізано (байтів: {{bytes}}).",
     permission: {
       rejectedPlan: "План відхилено",
@@ -2566,6 +2578,9 @@ export const uk = {
   diffViewer: {
     empty: "Немає змін для відображення",
   },
+  chatLink: {
+    title: "Відкрити посилання",
+  },
   serviceUrl: {
     title: "Відкрити URL сервісу",
     message: "Відкрити {{url}}?",
@@ -2581,6 +2596,10 @@ export const uk = {
     httpFailed: "Не вдалося завантажити файл (HTTP {{status}}).",
     shareFile: "Поділитися файлом",
     shareFileNamed: "Поділитися {{fileName}}",
+    open: "Відкрити",
+    openFolder: "Відкрити теку",
+    openFailed: "Не вдалося відкрити файл",
+    openFolderFailed: "Не вдалося показати файл у теці",
   },
   menu: {
     backdrop: "Тло меню",
@@ -2939,6 +2958,9 @@ export const uk = {
           pullRequests: {
             label: "Клік на pull request у панелі провідника",
             description: "Відкривати подробиці pull request поруч зі «Змінами»",
+          },
+          chatLinks: {
+            label: "Клік на вебпосилання в чаті чи документі",
           },
           serviceUrls: {
             label: "Клік на URL сервісу скрипту",
@@ -3474,6 +3496,11 @@ export const uk = {
         options: {
           enter: "Enter",
           "mod-enter": "{{modifier}}+Enter",
+        },
+      },
+      chatLinks: {
+        options: {
+          inAppSide: "У Paseo, збоку",
         },
       },
       serviceUrls: {
