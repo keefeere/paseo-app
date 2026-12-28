@@ -1204,6 +1204,42 @@ test("fork workflows keep artifacts inside the 3-day storage window", () => {
   }
 });
 
+// Fork: the build job only reads the buildx cache, so publish is the one writer
+// that has to prune the cache version sets it supersedes.
+test("docker prunes superseded buildx cache versions on the fork", () => {
+  const job = jobBlocks(readFileSync(dockerWorkflowPath, "utf8")).get("publish").join("\n");
+  assert.match(job, /^      - name: Prune superseded buildx cache versions$/m);
+  assert.match(job, /if: always\(\) && github\.repository == 'keefeere\/paseo-app'/);
+  assert.match(job, /^      actions: write$/m);
+  assert.match(job, /actions\/caches\?per_page=100.*--paginate/);
+  assert.match(job, /\[\.created_at, \.ref, \.key, \.version\] \| @tsv/);
+  assert.match(
+    job,
+    /newest\[ref\] = max\(newest\.get\(ref, ""\), max\(row\[0\] for row in rows\)\)/,
+  );
+  assert.match(job, /if max\(row\[0\] for row in rows\) == newest\[ref\]:\n\s+continue/);
+  assert.match(job, /gh api -X DELETE "\$endpoint"/);
+});
+
+test("docker exports a fork image archive only on a manual export run", () => {
+  const source = readFileSync(dockerWorkflowPath, "utf8");
+  const jobs = jobBlocks(source);
+  for (const jobId of ["build", "publish"]) {
+    assert.match(jobs.get(jobId).join("\n"), /^    if: .* && inputs\.export_image != true$/m);
+  }
+  const exportJob = jobs.get("export-image").join("\n");
+  assert.match(
+    exportJob,
+    /^    if: github\.event_name == 'workflow_dispatch' && inputs\.export_image == true$/m,
+  );
+  assert.match(exportJob, /ref: \$\{\{ inputs\.checkout_ref \|\| github\.sha \}\}/);
+  assert.match(exportJob, /if: inputs\.with_agents == true/);
+  assert.match(exportJob, /\/opt\/paseo\/packages\/server\/package\.json/);
+  assert.match(exportJob, /echo "image_id=\$config_id"/);
+  // The exported image is a QA tarball; GHCR keeps the published image.
+  assert.match(exportJob, /name: paseo-image\n[\s\S]*?retention-days: 3/);
+});
+
 test("workflows avoid retired macOS 14 runners", () => {
   for (const path of filesUnder(".github/workflows", (candidate) => /\.ya?ml$/.test(candidate))) {
     assert.doesNotMatch(

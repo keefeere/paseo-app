@@ -8,6 +8,20 @@ on:
       - "!v*-nightly.*"
   workflow_dispatch:
     inputs:
+      # Fork: export_image, with_agents and checkout_ref build a downloadable
+      # archive for the home NAS instead of publishing. See docs/fork-builds.md.
+      export_image:
+        description: "Export the standard Docker image as a downloadable archive (linux/amd64)."
+        type: boolean
+        default: false
+      with_agents:
+        description: "Also build the agent-CLI child image (docker/Dockerfile.agents.example) and export it."
+        type: boolean
+        default: false
+      checkout_ref:
+        description: "Source commit for the exported image (defaults to workflow commit)."
+        required: false
+        default: ""
       paseo_version:
         description: "Expected source version to build. Required when publish is true."
         required: false
@@ -115,7 +129,7 @@ jobs:
 
   build:
     needs: setup
-    if: needs.setup.outputs.publish != 'true'
+    if: needs.setup.outputs.publish != 'true' && inputs.export_image != true
     # npm ci and tracing the daemon closure run on the target architecture.
     # Check each target natively. Only publishing needs a multi-platform manifest.
     strategy:
@@ -149,11 +163,12 @@ jobs:
 
   publish:
     needs: setup
-    if: needs.setup.outputs.publish == 'true'
+    if: needs.setup.outputs.publish == 'true' && inputs.export_image != true
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+      actions: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
@@ -179,3 +194,140 @@ jobs:
           provenance: mode=max
           cache-from: type=gha,scope=paseo
           cache-to: type=gha,scope=paseo,mode=max
+
+      # GitHub expires cache entries 7 days after the last access, and every
+      # buildx run opens a new cache `version`, so superseded version sets stack
+      # up inside one billing cycle. The fork keeps only the newest version set
+      # per ref, by `created_at`; access timestamps move in lockstep across a
+      # run's entries and cannot rank the sets. Upstream storage is untouched.
+      - name: Prune superseded buildx cache versions
+        if: always() && github.repository == 'keefeere/paseo-app'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/${{ github.repository }}/actions/caches?per_page=100" --paginate \
+            --jq '.actions_caches[] | [.created_at, .ref, .key, .version] | @tsv' \
+            > "$RUNNER_TEMP/actions-caches.tsv"
+          python3 - "$GITHUB_REPOSITORY" "$RUNNER_TEMP/actions-caches.tsv" <<'PY' > "$RUNNER_TEMP/cache-delete-endpoints.txt"
+          import collections, sys, urllib.parse
+
+          repo, path = sys.argv[1], sys.argv[2]
+          groups = collections.defaultdict(list)
+          for line in open(path):
+              created, ref, key, version = line.rstrip("\n").split("\t")
+              groups[(ref, version)].append((created, ref, key, version))
+          newest = {}
+          for (ref, _), rows in groups.items():
+              newest[ref] = max(newest.get(ref, ""), max(row[0] for row in rows))
+          for (ref, version), rows in groups.items():
+              if max(row[0] for row in rows) == newest[ref]:
+                  continue
+              for _, _, key, version in rows:
+                  query = urllib.parse.urlencode({"ref": ref, "key": key, "version": version})
+                  print(f"repos/{repo}/actions/caches?{query}")
+          PY
+          while read -r endpoint; do
+            gh api -X DELETE "$endpoint" > /dev/null
+          done < "$RUNNER_TEMP/cache-delete-endpoints.txt"
+
+  export-image:
+    needs: setup
+    if: github.event_name == 'workflow_dispatch' && inputs.export_image == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.checkout_ref || github.sha }}
+          path: source
+      - name: Build and export standard image
+        env:
+          VERSION: ${{ needs.setup.outputs.install_version }}
+        run: |
+          set -euo pipefail
+          test "$(node -p "require('./source/package.json').version")" = "$VERSION"
+          revision="$(git -C source rev-parse HEAD)"
+          docker build --build-arg PASEO_VERSION="$VERSION" \
+            --label "org.opencontainers.image.revision=$revision" \
+            -f source/docker/base/Dockerfile -t "paseo-base:$VERSION" -t "paseo-base:sha-$revision" source
+          docker run --rm --entrypoint /bin/bash "paseo-base:$VERSION" -ec '
+            test "$(node -p "require(\"/opt/paseo/packages/server/package.json\").version")" = "$1"
+            test "$(node -p "require(\"/opt/paseo/packages/cli/package.json\").version")" = "$1"
+          ' -- "$VERSION"
+          mkdir -p image-artifact
+          docker save "paseo-base:$VERSION" "paseo-base:sha-$revision" | gzip -1 > "image-artifact/paseo-base-$VERSION.tar.gz"
+          (cd image-artifact && sha256sum *.tar.gz > SHA256SUMS)
+          # COMPAT(fork-nas-updater): the NAS updater verifies the image through
+          # `docker image inspect` after `docker load`, and older Docker assigns the loaded image
+          # the config blob digest. Docker 28 on the runner reports the manifest digest from
+          # `image inspect .Id`, so the archive manifest is the only ID both hosts agree on.
+          config_id="$(gzip -dc "image-artifact/paseo-base-$VERSION.tar.gz" | tar -xOf - manifest.json | node -e '
+            const manifest = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            if (manifest.length !== 1) {
+              console.error("expected a single image in the docker archive");
+              process.exit(1);
+            }
+            const config = manifest[0].Config;
+            const digest = config.split("/").at(-1);
+            if (!/^[0-9a-f]{64}$/.test(digest)) {
+              console.error(`unexpected config entry: ${config}`);
+              process.exit(1);
+            }
+            process.stdout.write(`sha256:${digest}`);
+          ')"
+          {
+            echo "version=$VERSION"
+            echo "revision=$revision"
+            echo "image=paseo-base:sha-$revision"
+            echo "image_id=$config_id"
+            echo "platform=linux/amd64"
+          } | tee image-artifact/image-metadata.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Build and export agent-CLI image
+        if: inputs.with_agents == true
+        env:
+          VERSION: ${{ needs.setup.outputs.install_version }}
+        run: |
+          set -euo pipefail
+          revision="$(git -C source rev-parse HEAD)"
+          docker build --build-arg BASE_IMAGE="paseo-base:$VERSION" \
+            --label "org.opencontainers.image.revision=$revision" \
+            -f source/docker/Dockerfile.agents.example -t "paseo-agents:$VERSION" -t "paseo-agents:sha-$revision" source
+          docker run --rm --entrypoint /bin/bash "paseo-agents:$VERSION" -ec '
+            test -x /opt/agent-cli/bin/pi
+            test -x /opt/agent-cli/bin/claude
+            test -x /opt/agent-cli/bin/codex
+            test -x /opt/agent-cli/bin/opencode
+          '
+          docker save "paseo-agents:$VERSION" "paseo-agents:sha-$revision" | gzip -1 > "image-artifact/paseo-agents-$VERSION.tar.gz"
+          (cd image-artifact && sha256sum *.tar.gz > SHA256SUMS)
+          config_id="$(gzip -dc "image-artifact/paseo-agents-$VERSION.tar.gz" | tar -xOf - manifest.json | node -e '
+            const manifest = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            if (manifest.length !== 1) {
+              console.error("expected a single image in the docker archive");
+              process.exit(1);
+            }
+            const config = manifest[0].Config;
+            const digest = config.split("/").at(-1);
+            if (!/^[0-9a-f]{64}$/.test(digest)) {
+              console.error(`unexpected config entry: ${config}`);
+              process.exit(1);
+            }
+            process.stdout.write(`sha256:${digest}`);
+          ')"
+          {
+            echo "version=$VERSION"
+            echo "revision=$revision"
+            echo "image=paseo-agents:sha-$revision"
+            echo "image_id=$config_id"
+            echo "platform=linux/amd64"
+          } | tee image-artifact/agents-image-metadata.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: paseo-image
+          path: image-artifact/
+          compression-level: 0
+          retention-days: 3
