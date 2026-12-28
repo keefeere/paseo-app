@@ -454,7 +454,10 @@ export function AppearanceSection() {
 
   return (
     <View>
-      <SettingsSection title={t("settings.appearance.spacing.title")} info={t("settings.appearance.spacing.info")}>
+      <SettingsSection
+        title={t("settings.appearance.spacing.title")}
+        info={t("settings.appearance.spacing.info")}
+      >
         <SettingsCard>
           <SpacingRow setting="uiSpacingPercent" />
           <SpacingRow setting="textSpacingPercent" />
