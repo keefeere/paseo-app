@@ -87,3 +87,31 @@ export function AppearanceStyleBoundary({ children }: { children: ReactNode }) {
     </ThemedAppearanceStyleBoundary>
   );
 }
+
+/**
+ * Fork: the spacing sliders' tokens alone, for a retained surface that must survive every other
+ * appearance change, such as the composer beside a retained chat stream.
+ */
+export function spacingStyleBoundaryKey(theme: Theme): string {
+  return [
+    theme.spacing[4],
+    theme.textSpacing[4],
+    theme.sidebarSpacing[4],
+    theme.textLineHeight,
+    theme.uiRow.tightHeight,
+    theme.uiRow.controlSm,
+    theme.uiRow.controlMd,
+  ].join("\u0000");
+}
+
+function spacingStyleBoundaryMapping(theme: Theme): Partial<AppearanceStyleBoundaryProps> {
+  return { appearanceKey: spacingStyleBoundaryKey(theme) };
+}
+
+export function SpacingStyleBoundary({ children }: { children: ReactNode }) {
+  return (
+    <ThemedAppearanceStyleBoundary uniProps={spacingStyleBoundaryMapping}>
+      {children}
+    </ThemedAppearanceStyleBoundary>
+  );
+}

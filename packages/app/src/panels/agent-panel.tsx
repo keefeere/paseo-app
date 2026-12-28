@@ -32,7 +32,7 @@ import { AgentStreamView, type AgentStreamViewHandle } from "@/agent-stream/view
 import { CHAT_COLUMN_RAIL_DATASET, ChatColumnRailSurface } from "@/chat-rail";
 import { ArchivedAgentCallout } from "@/components/archived-agent-callout";
 import { ComposerDock } from "@/composer/dock";
-import { AppearanceStyleBoundary } from "@/components/appearance-style-boundary";
+import { SpacingStyleBoundary } from "@/components/appearance-style-boundary";
 import { FileDropZone } from "@/components/file-drop/file-drop-zone";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { RetainedChatContent } from "./retained-chat-content";
@@ -1453,7 +1453,10 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
       fullscreen={isComposerFullscreen}
     >
       {dockContent}
-      {composerSection}
+      {/* Fork: on web the spacing sliders' numeric tokens are baked into classes, so only the
+          composer remounts when they change. The stream and every other appearance change
+          keep their nodes; drafts live in the draft store. */}
+      {isWeb ? <SpacingStyleBoundary>{composerSection}</SpacingStyleBoundary> : composerSection}
       {dockOverlay}
     </ChatSurface>
   );
@@ -1610,16 +1613,7 @@ function ChatSurface({
     <OverlayDismissalScope>
       <ChatColumnRailSurface serverId={serverId}>
         <FileDropZone style={styles.container} disabled={disabled}>
-          {/* The workspace screen owns its appearance, so no screen boundary covers the
-              composer. On web its spacing is baked into classes; drafts live in the draft
-              store, so a remount keeps what was typed. */}
-          {isWeb ? (
-            <AppearanceStyleBoundary>
-              <ComposerDock fullscreen={fullscreen}>{children}</ComposerDock>
-            </AppearanceStyleBoundary>
-          ) : (
-            <ComposerDock fullscreen={fullscreen}>{children}</ComposerDock>
-          )}
+          <ComposerDock fullscreen={fullscreen}>{children}</ComposerDock>
         </FileDropZone>
       </ChatColumnRailSurface>
     </OverlayDismissalScope>
