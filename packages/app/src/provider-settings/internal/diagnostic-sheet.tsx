@@ -126,6 +126,7 @@ export function DiagnosticSheet({
       header={header}
       visible={visible}
       onClose={onClose}
+      desktopMaxWidth={780}
       snapPoints={DIAGNOSTIC_SNAP_POINTS}
       desktopHeight="auto"
       scrollable={false}
