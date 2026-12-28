@@ -3335,18 +3335,16 @@ export const zhCN: TranslationResources = {
         codeSizeAccessibility: "代码字号",
       },
       spacing: {
-        title: "Spacing",
-        uiSpacingPercent: "Interface spacing",
-        uiSpacingPercentHint: "Gaps and padding, independent of font size",
-        textSpacingPercent: "Paragraph and block spacing",
-        textSpacingPercentHint: "Gaps between paragraphs, blocks, and conversation items",
-        textLineHeightPercent: "Line height",
-        textLineHeightPercentHint:
-          "Line height relative to font size (independent of paragraph spacing)",
-        sidebarSpacingPercent: "Sidebar row spacing",
-        sidebarSpacingPercentHint:
-          "Row height and vertical padding in the sidebar, independent of interface airiness",
-        info: "Block and interface spacing default to 100%; line height to 140%. Saved only on this device.",
+        title: "间距",
+        uiSpacingPercent: "界面间距",
+        uiSpacingPercentHint: "间隙与内边距，与字体大小无关",
+        textSpacingPercent: "段落与区块间距",
+        textSpacingPercentHint: "段落、区块和对话项之间的间隙",
+        textLineHeightPercent: "行高",
+        textLineHeightPercentHint: "相对于字体大小的行高（与段落间距无关）",
+        sidebarSpacingPercent: "侧边栏行间距",
+        sidebarSpacingPercentHint: "侧边栏中的行高和垂直内边距，与界面间距无关",
+        info: "区块和界面间距默认为 100%，行高默认为 140%。仅保存在此设备上。",
       },
       layout: {
         title: "布局",
