@@ -3,6 +3,16 @@ name: Desktop Packages
 on:
   push:
     branches: [main, "release/**"]
+    # Fork: docs-only pushes to the fork do not repackage the desktop app.
+    paths:
+      - "packages/**"
+      - "plugins/**"
+      - "scripts/**"
+      - "patches/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig*.json"
+      - ".github/workflows/desktop-packages.yml"
   # Packaging leaves ordinary PR CI, but a PR that changes what gets packaged
   # or how it is smoked still proves the real artifacts before merge.
   pull_request:
@@ -99,4 +109,4 @@ jobs:
           name: desktop-packaged-smoke-linux-x64
           path: ${{ runner.temp }}/desktop-smoke
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3

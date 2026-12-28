@@ -359,6 +359,7 @@ test("a Nightly Android APK dispatch skips ensure-release and builds only the AP
     nightly_version: NIGHTLY_VERSION,
   };
   const github = {
+    repository: "getpaseo/paseo",
     event_name: "workflow_dispatch",
     ref: "refs/heads/main",
     ref_name: "main",
@@ -373,6 +374,7 @@ test("a Nightly Android APK dispatch skips ensure-release and builds only the AP
 
   // Tag-triggered Stable Android APK still runs both ensure-release and publish-android-apk.
   const stableGithub = {
+    repository: "getpaseo/paseo",
     event_name: "push",
     ref: "refs/tags/v0.21.4",
     ref_name: "v0.21.4",
@@ -477,8 +479,35 @@ test("a Stable tag still starts every production release workflow", () => {
   ]);
   assert.ok(
     runningJobs(".github/workflows/deploy-website.yml", {
-      github: { event_name: "release", event: { action: "published", release } },
+      github: {
+        repository: "getpaseo/paseo",
+        event_name: "release",
+        event: { action: "published", release },
+      },
     }).length > 0,
+  );
+});
+
+test("the fork runs no upstream deploy, Android, or release-notes job", () => {
+  const repository = "keefeere/paseo-app";
+  const tag = "v0.22.4-beta.1";
+  const github = { repository, event_name: "push", ref: `refs/tags/${tag}`, ref_name: tag };
+  const needs = { "ensure-release": { result: "success" } };
+  for (const path of [
+    ".github/workflows/android-apk-release.yml",
+    ".github/workflows/deploy-app.yml",
+    ".github/workflows/deploy-relay.yml",
+    ".github/workflows/desktop-rollout.yml",
+    ".github/workflows/release-notes-sync.yml",
+  ]) {
+    assert.deepEqual(runningJobs(path, { github, needs }), [], path);
+  }
+  const release = { tag_name: tag, prerelease: false, draft: false };
+  assert.deepEqual(
+    runningJobs(".github/workflows/deploy-website.yml", {
+      github: { repository, event_name: "release", event: { action: "published", release } },
+    }),
+    [],
   );
 });
 

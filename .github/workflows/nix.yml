@@ -39,6 +39,7 @@ permissions:
 
 jobs:
   build:
+    if: ${{ github.repository == 'getpaseo/paseo' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -120,7 +121,7 @@ jobs:
           exit 1
 
   build-desktop-darwin:
-    if: ${{ github.event_name != 'pull_request' }}
+    if: ${{ github.repository == 'getpaseo/paseo' && github.event_name != 'pull_request' }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

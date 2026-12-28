@@ -545,7 +545,7 @@ test("Docker packaging runs on main while Nix verifies packaging PRs on Linux", 
   assert.doesNotMatch(nix, /dorny\/paths-filter/);
   assert.match(
     jobBlocks(nix).get("build-desktop-darwin").join("\n"),
-    /^    if: \$\{\{ github\.event_name != 'pull_request' \}\}$/m,
+    /^    if: \$\{\{ github\.repository == 'getpaseo\/paseo' && github\.event_name != 'pull_request' \}\}$/m,
     "Nix PR checks run the Linux build and daemon smoke without allocating macOS runners",
   );
 });
@@ -839,6 +839,8 @@ test("Windows units and integration run independently with complete routed cover
     return runInNewContext(expression, {
       needs: { changes: { outputs } },
       cancelled: () => cancelled,
+      // Fork: some Windows and macOS jobs run only upstream, so evaluation sees the upstream name.
+      github: { repository: "getpaseo/paseo" },
     });
   }
   const unitCondition = condition(windows);
@@ -1190,6 +1192,18 @@ process.exit(next.code);
 });
 
 // GitHub retires macOS 14 on 2026-11-02; brownouts already reject these jobs.
+// Fork: Actions storage is metered on artifacts, so fork workflows keep them
+// inside a 3-day QA window. Nightly runs only upstream and keeps its own policy.
+test("fork workflows keep artifacts inside the 3-day storage window", () => {
+  for (const path of filesUnder(".github/workflows", (candidate) => /\.ya?ml$/.test(candidate))) {
+    if (path.endsWith("/nightly.yml")) continue;
+    const source = readFileSync(new URL(path, repoRoot), "utf8");
+    for (const match of source.matchAll(/^\s+retention-days: (\d+)$/gm)) {
+      assert.ok(Number(match[1]) <= 3, `${path} retention-days: ${match[1]}`);
+    }
+  }
+});
+
 test("workflows avoid retired macOS 14 runners", () => {
   for (const path of filesUnder(".github/workflows", (candidate) => /\.ya?ml$/.test(candidate))) {
     assert.doesNotMatch(
