@@ -49,9 +49,9 @@ describe("spacingStyleBoundaryKey", () => {
     const spacing = Object.fromEntries(
       Object.entries(darkTheme.spacing).map(([step, value]) => [step, value * 0.75]),
     );
-    expect(spacingStyleBoundaryKey({ ...darkTheme, spacing })).not.toBe(
-      spacingStyleBoundaryKey(darkTheme),
-    );
+    expect(
+      spacingStyleBoundaryKey({ ...darkTheme, spacing: spacing as typeof darkTheme.spacing }),
+    ).not.toBe(spacingStyleBoundaryKey(darkTheme));
   });
 });
 
