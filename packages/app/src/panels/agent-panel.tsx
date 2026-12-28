@@ -32,6 +32,7 @@ import { AgentStreamView, type AgentStreamViewHandle } from "@/agent-stream/view
 import { CHAT_COLUMN_RAIL_DATASET, ChatColumnRailSurface } from "@/chat-rail";
 import { ArchivedAgentCallout } from "@/components/archived-agent-callout";
 import { ComposerDock } from "@/composer/dock";
+import { AppearanceStyleBoundary } from "@/components/appearance-style-boundary";
 import { FileDropZone } from "@/components/file-drop/file-drop-zone";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { RetainedChatContent } from "./retained-chat-content";
@@ -1609,7 +1610,16 @@ function ChatSurface({
     <OverlayDismissalScope>
       <ChatColumnRailSurface serverId={serverId}>
         <FileDropZone style={styles.container} disabled={disabled}>
-          <ComposerDock fullscreen={fullscreen}>{children}</ComposerDock>
+          {/* The workspace screen owns its appearance, so no screen boundary covers the
+              composer. On web its spacing is baked into classes; drafts live in the draft
+              store, so a remount keeps what was typed. */}
+          {isWeb ? (
+            <AppearanceStyleBoundary>
+              <ComposerDock fullscreen={fullscreen}>{children}</ComposerDock>
+            </AppearanceStyleBoundary>
+          ) : (
+            <ComposerDock fullscreen={fullscreen}>{children}</ComposerDock>
+          )}
         </FileDropZone>
       </ChatColumnRailSurface>
     </OverlayDismissalScope>

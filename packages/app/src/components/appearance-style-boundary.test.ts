@@ -15,6 +15,24 @@ describe("appearanceStyleBoundaryKey", () => {
       appearanceStyleBoundaryKey(darkTheme),
     );
   });
+
+  it.each(["spacing", "textSpacing", "sidebarSpacing"] as const)(
+    "changes when the %s axis changes without any font or row changing",
+    (axis) => {
+      const scaled = Object.fromEntries(
+        Object.entries(darkTheme[axis]).map(([step, value]) => [step, value * 0.75]),
+      );
+      expect(appearanceStyleBoundaryKey({ ...darkTheme, [axis]: scaled })).not.toBe(
+        appearanceStyleBoundaryKey(darkTheme),
+      );
+    },
+  );
+
+  it("changes when the text line height changes", () => {
+    expect(appearanceStyleBoundaryKey({ ...darkTheme, textLineHeight: 1.6 })).not.toBe(
+      appearanceStyleBoundaryKey(darkTheme),
+    );
+  });
 });
 
 // This is a placement contract against the production JSX, not a simulated native mount.

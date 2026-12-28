@@ -34,6 +34,11 @@ export function appearanceStyleBoundaryKey(theme: Theme): string {
     theme.fontSize.content,
     theme.fontSize.code,
     theme.lineHeight.diff,
+    // Each spacing axis scales every step by one percentage, so one step names the axis.
+    theme.spacing[4],
+    theme.textSpacing[4],
+    theme.sidebarSpacing[4],
+    theme.textLineHeight,
     theme.uiRow.tightHeight,
     theme.uiRow.controlSm,
     theme.uiRow.controlMd,
