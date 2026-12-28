@@ -2557,6 +2557,10 @@ export const ja: TranslationResources = {
     httpFailed: "ファイルのダウンロードに失敗しました (HTTP {{status}}).",
     shareFile: "ファイルを共有",
     shareFileNamed: "{{fileName}}を共有",
+    open: "開く",
+    openFolder: "フォルダを開く",
+    openFailed: "ファイルを開けませんでした",
+    openFolderFailed: "フォルダ内にファイルを表示できませんでした",
   },
   menu: {
     backdrop: "メニューの背景",

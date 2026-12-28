@@ -2562,6 +2562,10 @@ export const en = {
     httpFailed: "Failed to download file (HTTP {{status}}).",
     shareFile: "Share file",
     shareFileNamed: "Share {{fileName}}",
+    open: "Open",
+    openFolder: "Open folder",
+    openFailed: "Couldn't open the file",
+    openFolderFailed: "Couldn't show the file in its folder",
   },
   menu: {
     backdrop: "Menu backdrop",

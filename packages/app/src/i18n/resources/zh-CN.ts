@@ -2515,6 +2515,10 @@ export const zhCN: TranslationResources = {
     httpFailed: "下载文件失败 (HTTP {{status}}).",
     shareFile: "共享文件",
     shareFileNamed: "共享 {{fileName}}",
+    open: "打开",
+    openFolder: "打开文件夹",
+    openFailed: "无法打开文件",
+    openFolderFailed: "无法在文件夹中显示文件",
   },
   menu: {
     backdrop: "菜单背景",

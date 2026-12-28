@@ -5,6 +5,7 @@ import * as Sharing from "expo-sharing";
 import type { HostProfile } from "@/types/host-connection";
 import { buildDaemonWebSocketUrl } from "@/utils/daemon-endpoints";
 import { isWeb } from "@/constants/platform";
+import { getDesktopHost } from "@/desktop/host";
 import { i18n } from "@/i18n/i18next";
 
 interface DownloadProgress {
@@ -32,6 +33,8 @@ export interface Download {
   fileName: string;
   status: "downloading" | "complete" | "error";
   message?: string;
+  /** Where the desktop app saved the file, so it can be opened or shown in its folder. */
+  savedPath?: string;
   progress?: DownloadProgress;
   startedAt: number;
 }
@@ -59,10 +62,12 @@ interface DownloadState {
     readFile: (path: string, maxBytes: number) => Promise<{ bytes: Uint8Array; size: number }>;
     saveFile?: typeof saveDownloadedBytes;
     fetchFile?: typeof fetch;
+    /** The desktop app's saver; null in a browser and on native. */
+    saveToDesktop?: DesktopDownloadSaver | null;
   }) => Promise<void>;
 
   updateProgress: (id: string, progress: DownloadProgress) => void;
-  completeDownload: (id: string) => void;
+  completeDownload: (id: string, savedPath?: string) => void;
   failDownload: (id: string, message: string) => void;
   dismissDownload: (id: string) => void;
   dismissAllCompleted: () => void;
@@ -87,6 +92,7 @@ export const useDownloadStore = create<DownloadState>()((set, get) => ({
     readFile,
     saveFile = saveDownloadedBytes,
     fetchFile = fetch,
+    saveToDesktop = resolveDesktopDownloadSaver(),
   }) => {
     const id = generateDownloadId();
     const download: Download = {
@@ -130,6 +136,11 @@ export const useDownloadStore = create<DownloadState>()((set, get) => ({
             `File transfer incomplete: expected ${size} bytes, received ${bytes.byteLength}.`,
           );
         }
+        if (saveToDesktop) {
+          const savedPath = await saveToDesktop({ fileName: resolvedFileName, bytes });
+          get().completeDownload(id, savedPath);
+          return;
+        }
         const savedUri = await saveFile({
           bytes,
           fileName: resolvedFileName,
@@ -149,8 +160,7 @@ export const useDownloadStore = create<DownloadState>()((set, get) => ({
 
       if (isWeb) {
         const file = await fetchDownload(fetchFile, downloadUrl);
-        saveBrowserFile(file, resolvedFileName);
-        get().completeDownload(id);
+        get().completeDownload(id, await saveFetchedFile(file, resolvedFileName, saveToDesktop));
         return;
       }
 
@@ -212,14 +222,14 @@ export const useDownloadStore = create<DownloadState>()((set, get) => ({
     });
   },
 
-  completeDownload: (id) => {
+  completeDownload: (id, savedPath) => {
     set((state) => {
       const download = state.downloads.get(id);
       if (!download) {
         return state;
       }
       const updated = new Map(state.downloads);
-      updated.set(id, { ...download, status: "complete" });
+      updated.set(id, { ...download, status: "complete", ...(savedPath ? { savedPath } : {}) });
       return { downloads: updated };
     });
   },
@@ -325,6 +335,33 @@ function resolveDaemonDownloadTarget(
     : null;
 
   return { baseUrl, authHeader };
+}
+
+export type DesktopDownloadSaver = (input: {
+  fileName: string;
+  bytes: Uint8Array;
+}) => Promise<string>;
+
+/**
+ * The desktop app saves a download into Downloads itself and reports where. In a browser the
+ * download manager picks the place and never says, so there is nothing to open afterwards.
+ */
+function resolveDesktopDownloadSaver(): DesktopDownloadSaver | null {
+  const save = getDesktopHost()?.downloads?.save;
+  return save ? (input) => save(input) : null;
+}
+
+/** Hands a fetched file to the desktop app, which says where it saved it, or to the browser. */
+async function saveFetchedFile(
+  file: Blob,
+  fileName: string,
+  saveToDesktop: DesktopDownloadSaver | null,
+): Promise<string | undefined> {
+  if (!saveToDesktop) {
+    saveBrowserFile(file, fileName);
+    return undefined;
+  }
+  return await saveToDesktop({ fileName, bytes: new Uint8Array(await file.arrayBuffer()) });
 }
 
 function buildDownloadUrl(baseUrl: string, token: string): string {

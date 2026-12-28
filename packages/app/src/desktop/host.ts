@@ -89,6 +89,13 @@ export interface DesktopEditorBridge {
   openTarget?: (input: DesktopEditorOpenTargetInput) => Promise<void>;
   /** Opens a file with the application the operating system associates with it. */
   openDefaultApp?: (input: { path: string }) => Promise<void>;
+  /** Shows a file selected in the system file manager. */
+  revealPath?: (input: { path: string }) => Promise<void>;
+}
+
+export interface DesktopDownloadsBridge {
+  /** Writes a downloaded file into the Downloads folder and resolves with where it landed. */
+  save?: (input: { fileName: string; bytes: Uint8Array }) => Promise<string>;
 }
 
 export interface DesktopWebUtilsBridge {
@@ -274,6 +281,7 @@ export interface DesktopHostBridge {
   notification?: DesktopNotificationBridge;
   opener?: DesktopOpenerBridge;
   editor?: DesktopEditorBridge;
+  downloads?: DesktopDownloadsBridge;
   webUtils?: DesktopWebUtilsBridge;
   menu?: DesktopMenuBridge;
   browser?: DesktopBrowserBridge;

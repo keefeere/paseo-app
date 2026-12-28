@@ -2573,6 +2573,10 @@ export const ptBR: TranslationResources = {
     httpFailed: "Falha ao baixar arquivo (HTTP {{status}}).",
     shareFile: "Compartilhar arquivo",
     shareFileNamed: "Compartilhar {{fileName}}",
+    open: "Abrir",
+    openFolder: "Abrir pasta",
+    openFailed: "Não foi possível abrir o arquivo",
+    openFolderFailed: "Não foi possível mostrar o arquivo na pasta",
   },
   menu: {
     backdrop: "Fundo do menu",

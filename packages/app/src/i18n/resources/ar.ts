@@ -2562,6 +2562,10 @@ export const ar: TranslationResources = {
     httpFailed: "فشل تنزيل الملف (HTTP {{status}}).",
     shareFile: "مشاركة الملف",
     shareFileNamed: "مشاركة{{fileName}}",
+    open: "فتح",
+    openFolder: "فتح المجلد",
+    openFailed: "تعذّر فتح الملف",
+    openFolderFailed: "تعذّر إظهار الملف في مجلده",
   },
   menu: {
     backdrop: "خلفية القائمة",

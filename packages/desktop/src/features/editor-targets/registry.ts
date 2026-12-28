@@ -130,6 +130,11 @@ export async function openEditorTarget(
   await target.launch(input, runtime);
 }
 
+/** Shows a file selected in the system file manager. */
+export function revealInFileManager(path: string, runtime: EditorTargetRuntime): void {
+  runtime.revealPath(resolveLocalPath(path, "Reveal path", runtime));
+}
+
 /** Opens a file with whatever application the operating system associates with it. */
 export async function openInDefaultApp(path: string, runtime: EditorTargetRuntime): Promise<void> {
   await runtime.openPath(resolveLocalPath(path, "Default app path", runtime));

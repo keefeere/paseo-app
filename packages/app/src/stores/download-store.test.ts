@@ -91,6 +91,7 @@ interface StartInput {
   reader?: ReturnType<typeof createFileReader>;
   saver?: ReturnType<typeof createFileSaver>;
   fetchFile?: typeof fetch;
+  saveToDesktop?: (input: { fileName: string; bytes: Uint8Array }) => Promise<string>;
 }
 
 async function startDownload(input: StartInput): Promise<Download | undefined> {
@@ -110,10 +111,73 @@ async function startDownload(input: StartInput): Promise<Download | undefined> {
     readFile: reader.read,
     saveFile: saver.save,
     fetchFile: input.fetchFile ?? (async () => new Response(FILE_BYTES)),
+    saveToDesktop: input.saveToDesktop ?? null,
   });
   const { activeDownloadId, downloads } = useDownloadStore.getState();
   return activeDownloadId ? downloads.get(activeDownloadId) : undefined;
 }
+
+describe("download store on the desktop app", () => {
+  beforeEach(() => {
+    useDownloadStore.setState({ downloads: new Map(), activeDownloadId: null });
+  });
+
+  function desktopSaver() {
+    const saved: Array<{ fileName: string; bytes: number[] }> = [];
+    return {
+      saved,
+      save: async ({ fileName, bytes }: { fileName: string; bytes: Uint8Array }) => {
+        saved.push({ fileName, bytes: [...bytes] });
+        return `/home/me/Downloads/${fileName}`;
+      },
+    };
+  }
+
+  it("saves an HTTP download through the desktop app and remembers where it landed", async () => {
+    const desktop = desktopSaver();
+    const saver = createFileSaver();
+    const download = await startDownload({
+      profile: profileWith([localTcpConnection]),
+      activeConnectionId: localTcpConnection.id,
+      saver,
+      saveToDesktop: desktop.save,
+    });
+
+    expect(download).toMatchObject({
+      status: "complete",
+      savedPath: `/home/me/Downloads/${FILE_NAME}`,
+    });
+    expect(desktop.saved).toEqual([{ fileName: FILE_NAME, bytes: [...FILE_BYTES] }]);
+    expect(saver.savedFiles).toEqual([]);
+  });
+
+  it("saves a session download through the desktop app instead of the browser", async () => {
+    const desktop = desktopSaver();
+    const saver = createFileSaver();
+    const download = await startDownload({
+      profile: profileWith([relayConnection]),
+      activeConnectionId: relayConnection.id,
+      saver,
+      saveToDesktop: desktop.save,
+    });
+
+    expect(download).toMatchObject({ status: "complete", savedPath: expect.any(String) });
+    expect(desktop.saved).toHaveLength(1);
+    expect(saver.savedFiles).toEqual([]);
+  });
+
+  it("reports a failed desktop save as a failed download", async () => {
+    const download = await startDownload({
+      profile: profileWith([localTcpConnection]),
+      activeConnectionId: localTcpConnection.id,
+      saveToDesktop: async () => {
+        throw new Error("Disk full");
+      },
+    });
+
+    expect(download).toMatchObject({ status: "error", message: "Disk full" });
+  });
+});
 
 describe("download store transport selection", () => {
   beforeEach(() => {

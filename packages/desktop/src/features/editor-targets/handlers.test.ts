@@ -89,4 +89,22 @@ describe("editor target IPC handlers", () => {
     expect(target.launches).toEqual([]);
     expect(runtime.openedPaths).toEqual([]);
   });
+
+  test("reveals an existing absolute path in the file manager and refuses anything else", async () => {
+    const revealed: string[] = [];
+    const runtime = {
+      ...createRecordingRuntime(),
+      pathExists: (p: string) => p !== "/missing",
+      revealPath: (p: string) => {
+        revealed.push(p);
+      },
+    };
+    const handlers = createEditorTargetHandlers({ runtime, targets: [] });
+
+    await handlers.revealPath({ path: " /home/me/Downloads/report.pdf " });
+    expect(revealed).toEqual(["/home/me/Downloads/report.pdf"]);
+    await expect(handlers.revealPath({ path: "relative.pdf" })).rejects.toThrow("absolute");
+    await expect(handlers.revealPath({ path: "/missing" })).rejects.toThrow("does not exist");
+    expect(revealed).toHaveLength(1);
+  });
 });

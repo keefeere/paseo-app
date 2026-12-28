@@ -14,6 +14,7 @@ import path from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 import { existsSync, readFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import {
   app,
   autoUpdater as electronAutoUpdater,
@@ -57,6 +58,7 @@ import {
   ensureNotificationCenterRegistration,
 } from "./features/notifications.js";
 import { createExternalUrlOpener } from "./features/opener.js";
+import { createDownloadSaver } from "./features/downloads.js";
 import { createBrowserCaptureService } from "./features/browser-capture.js";
 import { registerEditorTargetHandlers } from "./features/editor-targets/ipc.js";
 import { resolveAppIconPath } from "./features/stamped-icon.js";
@@ -1203,6 +1205,12 @@ async function bootstrap(): Promise<void> {
     externalProtocolPolicy.resetAllowedProtocols(),
   );
   registerEditorTargetHandlers();
+  const saveDownload = createDownloadSaver({
+    directory: () => app.getPath("downloads"),
+    exists: existsSync,
+    writeFile: (target, bytes) => writeFile(target, bytes),
+  });
+  ipcMain.handle("paseo:downloads:save", (_event, value: unknown) => saveDownload(value));
   registerBrowserAutomationIpc();
   browserProxy.registerIpc();
 

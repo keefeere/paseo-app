@@ -2606,6 +2606,10 @@ export const fr: TranslationResources = {
     httpFailed: "Impossible de télécharger le fichier (HTTP {{status}}).",
     shareFile: "Partager le fichier",
     shareFileNamed: "Partager {{fileName}}",
+    open: "Ouvrir",
+    openFolder: "Ouvrir le dossier",
+    openFailed: "Impossible d’ouvrir le fichier",
+    openFolderFailed: "Impossible d’afficher le fichier dans son dossier",
   },
   menu: {
     backdrop: "Arrière-plan du menu",

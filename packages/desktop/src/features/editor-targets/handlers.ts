@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { listAvailableEditorTargets, openEditorTarget, openInDefaultApp } from "./registry.js";
+import {
+  listAvailableEditorTargets,
+  openEditorTarget,
+  openInDefaultApp,
+  revealInFileManager,
+} from "./registry.js";
 import { createEditorTargetRuntime } from "./runtime.js";
 import type { EditorTarget, EditorTargetRuntime } from "./target.js";
 
@@ -24,6 +29,7 @@ export interface EditorTargetHandlers {
   listTargets(payload: unknown): Promise<unknown>;
   openTarget(payload: unknown): Promise<void>;
   openDefaultApp(payload: unknown): Promise<void>;
+  revealPath(payload: unknown): Promise<void>;
 }
 
 export function createEditorTargetHandlers(
@@ -46,6 +52,10 @@ export function createEditorTargetHandlers(
     async openDefaultApp(payload: unknown) {
       const { path } = DefaultAppInputSchema.parse(payload);
       await openInDefaultApp(path, runtime);
+    },
+    async revealPath(payload: unknown) {
+      const { path } = DefaultAppInputSchema.parse(payload);
+      revealInFileManager(path, runtime);
     },
   };
 }

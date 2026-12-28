@@ -2561,6 +2561,10 @@ export const ko: TranslationResources = {
     httpFailed: "파일을 다운로드하지 못했습니다 (HTTP {{status}}).",
     shareFile: "파일 공유",
     shareFileNamed: "{{fileName}} 공유",
+    open: "열기",
+    openFolder: "폴더 열기",
+    openFailed: "파일을 열 수 없습니다",
+    openFolderFailed: "폴더에서 파일을 표시할 수 없습니다",
   },
   menu: {
     backdrop: "메뉴 배경",

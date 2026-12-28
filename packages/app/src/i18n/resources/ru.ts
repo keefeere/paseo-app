@@ -2586,6 +2586,10 @@ export const ru: TranslationResources = {
     httpFailed: "Не удалось загрузить файл (HTTP {{status}}).",
     shareFile: "Поделиться файлом",
     shareFileNamed: "Поделиться {{fileName}}",
+    open: "Открыть",
+    openFolder: "Открыть папку",
+    openFailed: "Не удалось открыть файл",
+    openFolderFailed: "Не удалось показать файл в папке",
   },
   menu: {
     backdrop: "Фон меню",

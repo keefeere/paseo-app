@@ -2591,6 +2591,10 @@ export const es: TranslationResources = {
     httpFailed: "No se pudo descargar el archivo (HTTP {{status}}).",
     shareFile: "compartir archivo",
     shareFileNamed: "Compartir{{fileName}}",
+    open: "Abrir",
+    openFolder: "Abrir carpeta",
+    openFailed: "No se pudo abrir el archivo",
+    openFolderFailed: "No se pudo mostrar el archivo en su carpeta",
   },
   menu: {
     backdrop: "Fondo del menú",

@@ -120,6 +120,11 @@ contextBridge.exposeInMainWorld("paseoDesktop", {
     }) => ipcRenderer.invoke("paseo:editor:openTarget", input),
     openDefaultApp: (input: { path: string }) =>
       ipcRenderer.invoke("paseo:editor:openDefaultApp", input),
+    revealPath: (input: { path: string }) => ipcRenderer.invoke("paseo:editor:revealPath", input),
+  },
+  downloads: {
+    save: (input: { fileName: string; bytes: Uint8Array }) =>
+      ipcRenderer.invoke("paseo:downloads:save", input) as Promise<string>,
   },
   webUtils: {
     getPathForFile: (file: File) => webUtils.getPathForFile(file),

@@ -35,4 +35,7 @@ export function registerEditorTargetHandlers(
   ipc.handle("paseo:editor:openDefaultApp", async (_event, payload: unknown) => {
     await (await loadHandlers()).openDefaultApp(payload);
   });
+  ipc.handle("paseo:editor:revealPath", async (_event, payload: unknown) => {
+    await (await loadHandlers()).revealPath(payload);
+  });
 }
