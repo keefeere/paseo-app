@@ -467,6 +467,16 @@ export function SidebarDisplayPreferencesMenu({
           >
             {t("sidebar.display.showBackground")}
           </MenuItem>
+          {preferences.grouping === "project" ? (
+            <MenuItem
+              selected={preferences.flattenSingleWorkspaceProjects}
+              closeOnSelect={false}
+              onSelect={preferences.toggleFlattenSingleWorkspaceProjects}
+              testID="sidebar-display-flatten-single-workspace-projects"
+            >
+              {t("sidebar.display.flattenSingleWorkspaceProjects")}
+            </MenuItem>
+          ) : null}
         </MenuSurface>
       </MenuRoot>
       <WorkspaceLabelManagerModal visible={managerOpen} onClose={closeManager} />

@@ -35,6 +35,7 @@ import type {
   CreateTarget,
   Fold,
   Header,
+  HeaderWorkspace,
   Mark,
   ProjectHeaderMenu,
   ProjectionInput,
@@ -214,7 +215,8 @@ function reuseHeader(prev: Header | null | undefined, next: Header | null): Head
     areFoldsEqual(prev.fold, next.fold) &&
     areMarksEqual(prev.mark, next.mark) &&
     areCreateTargetsEqual(prev.create, next.create) &&
-    areMenusEqual(prev.menu, next.menu)
+    areMenusEqual(prev.menu, next.menu) &&
+    prev.open?.workspaceKey === next.open?.workspaceKey
   ) {
     return prev;
   }
@@ -451,6 +453,18 @@ function buildDynamicGrouping(input: SidebarProjectionInput): DynamicGroupingRes
   }
 }
 
+/**
+ * The workspace a flattened project header opens: the project's only workspace, when the project
+ * is flattened and that workspace is not pinned away.
+ */
+function flattenedWorkspace(
+  input: SidebarProjectionInput,
+  project: SidebarProjectEntry,
+): SidebarWorkspacePlacement | null {
+  if (!input.singleWorkspaceProjectKeys.has(project.viewKey)) return null;
+  return project.workspaces.length === 1 ? project.workspaces[0]! : null;
+}
+
 function computeShortcutModel(
   input: SidebarProjectionInput,
   pinnedGroups: PinnedSidebarGroups,
@@ -470,9 +484,11 @@ function computeShortcutModel(
           });
         }
         for (const project of pinnedGroups.unpinnedProjects) {
+          // A flattened project's header is its workspace row, so a stale fold never hides it.
+          const flattened = flattenedWorkspace(input, project) !== null;
           sections.push({
             workspaces: project.workspaces,
-            collapsed: input.collapsedProjectKeys.has(project.viewKey),
+            collapsed: !flattened && input.collapsedProjectKeys.has(project.viewKey),
           });
         }
         break;
@@ -565,6 +581,9 @@ export function collectVisibleKeys(
 ): string[] {
   const keys: string[] = [];
   const visit = (section: SidebarSection) => {
+    if (section.header?.open) {
+      keys.push(section.header.open.workspaceKey);
+    }
     const resolved = resolveSidebarGroupVisibility(section.rows, activeSelectionKey);
     if (resolved.leading) {
       keys.push(resolved.leading.key);
@@ -1091,7 +1110,10 @@ function buildProjectModeBody(args: {
   // Draggable sibling project sections.
   const projectSections: SidebarSection[] = unpinnedProjects.map((project) => {
     const projectKey = `project:${project.viewKey}`;
-    const collapsed = input.collapsedProjectKeys.has(project.viewKey);
+    const flattened = flattenedWorkspace(input, project);
+    // A flattened project has no rows to fold, so a stale fold from before it was flattened
+    // must not mark it collapsed.
+    const collapsed = !flattened && input.collapsedProjectKeys.has(project.viewKey);
     const projectExpanded = input.expanded.has(project.viewKey);
     const capableHosts = resolveCapableProjectHosts(project, supportsMultiplicityByServerId);
     const fallbackHost = capableHosts[0];
@@ -1108,7 +1130,9 @@ function buildProjectModeBody(args: {
 
     let projectRows: SectionRowVisibility | null = null;
     let body: readonly Block[] = EMPTY_BLOCKS;
-    if (collapsed) {
+    if (flattened) {
+      // No rows: the header opens the project's only workspace.
+    } else if (collapsed) {
       projectRows = partitionSidebarGroupRows({
         items: project.workspaces,
         collapsed: true,
@@ -1135,9 +1159,18 @@ function buildProjectModeBody(args: {
       body = [{ kind: "create", target: createTarget }];
     }
 
-    const aggregateStatus = collapsed
-      ? aggregateCollapsedProjectStatus(project.workspaces, input.workspaceEntriesByKey)
-      : null;
+    // A header stands in for the rows it hides, so it carries their most urgent status.
+    const aggregateStatus =
+      collapsed || flattened
+        ? aggregateCollapsedProjectStatus(project.workspaces, input.workspaceEntriesByKey)
+        : null;
+    const open: HeaderWorkspace | undefined = flattened
+      ? {
+          workspaceKey: flattened.workspaceKey,
+          serverId: flattened.serverId,
+          workspaceId: flattened.workspaceId,
+        }
+      : undefined;
 
     return reuseSection(reuse, {
       key: projectKey,
@@ -1157,7 +1190,7 @@ function buildProjectModeBody(args: {
         },
         fold: { kind: "project", viewKey: project.viewKey },
         collapsed,
-        chevron: "adaptive",
+        chevron: flattened ? "none" : "adaptive",
         displayMenu: false,
         create: createTarget,
         menu: {
@@ -1165,6 +1198,7 @@ function buildProjectModeBody(args: {
           hosts: project.hosts,
           projectName: project.projectName,
         },
+        open,
         testID: `sidebar-project-row-${project.viewKey}`,
         inlineChevronTestID: `sidebar-project-chevron-${project.viewKey}`,
       },

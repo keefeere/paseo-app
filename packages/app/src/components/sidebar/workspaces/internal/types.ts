@@ -58,6 +58,12 @@ export type Mark =
 
 export type ProjectHeaderMenu = Pick<SidebarProjectEntry, "viewKey" | "hosts" | "projectName">;
 
+/** The workspace a flattened project header opens instead of folding. */
+export type HeaderWorkspace = Pick<
+  SidebarWorkspaceEntry,
+  "workspaceKey" | "serverId" | "workspaceId"
+>;
+
 export interface Header {
   level: "section" | "group";
   title: string;
@@ -65,12 +71,14 @@ export interface Header {
   mark: Mark | null;
   fold: Fold;
   collapsed: boolean;
-  chevron: "afterTitle" | "adaptive" | "trailing";
+  chevron: "afterTitle" | "adaptive" | "trailing" | "none";
   ruled?: boolean;
   showRule?: boolean;
   displayMenu: boolean;
   create: CreateTarget | null;
   menu: ProjectHeaderMenu | null;
+  /** Set on a flattened project: pressing the header opens this workspace and never folds. */
+  open?: HeaderWorkspace;
   testID: string;
   inlineChevronTestID?: string;
 }
@@ -145,6 +153,11 @@ export interface SidebarProjectionInput {
   workspacesCollapsed: boolean;
   collapsedProjectKeys: ReadonlySet<string>;
   collapsedWorkspaceGroupKeys: ReadonlySet<string>;
+  /**
+   * Projects to flatten in project grouping: each has exactly one workspace before filters, and
+   * shows as one header that opens it. Empty when the preference is off.
+   */
+  singleWorkspaceProjectKeys: ReadonlySet<string>;
   t: TFunction;
 }
 

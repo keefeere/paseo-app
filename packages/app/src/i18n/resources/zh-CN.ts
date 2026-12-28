@@ -1408,6 +1408,7 @@ export const zhCN: TranslationResources = {
     },
     display: {
       showBackground: "显示后台工作区",
+      flattenSingleWorkspaceProjects: "直接打开只有一个工作区的项目",
       trigger: "显示偏好",
       heading: "显示",
       sort: {

@@ -246,7 +246,12 @@ afterEach(() => {
     runtime.setHostsAndSync([]);
     for (const serverId of seededServerIds) useSessionStore.getState().clearSession(serverId);
     useSidebarOrderStore.setState({ projectOrder: [], pinnedWorkspaceOrder: [] });
-    useSidebarViewStore.setState({ hostFilters: [], projectFilters: [], groupMode: "project" });
+    useSidebarViewStore.setState({
+      hostFilters: [],
+      projectFilters: [],
+      groupMode: "project",
+      flattenSingleWorkspaceProjects: false,
+    });
     useSidebarSelectionStore.getState().exit();
   });
 });
@@ -639,6 +644,42 @@ describe("6-cell unified sidebar row and workspace switch regression", () => {
       { serverId: SERVER_B, workspaceId: "shared-id" },
       { serverId: SERVER_A, workspaceId: "scratch-a" },
     ]);
+  });
+});
+
+describe("flattened single-workspace project", () => {
+  it("opens the project's only workspace from its header once the preference is on", async () => {
+    const opened: Array<{ serverId: string; workspaceId: string }> = [];
+    const rowSelector = `[data-testid="sidebar-workspace-row-${SERVER_A}:solo"]`;
+    const headerSelector = `[data-testid="sidebar-project-row-${PROJECT_ID}"]`;
+    const container = await mountSidebarWithCommand({
+      compact: true,
+      hosts: [
+        {
+          serverId: SERVER_A,
+          label: "Host A",
+          workspaces: [makeWorkspace({ id: "solo", name: "Solo" })],
+        },
+      ],
+      groupMode: "project",
+      command: { openWorkspace: (dest) => opened.push(dest) },
+      readyTestId: `sidebar-workspace-row-${SERVER_A}:solo`,
+    });
+
+    act(() => {
+      useSidebarViewStore.setState({ flattenSingleWorkspaceProjects: true });
+    });
+    await expect.poll(() => container.querySelector(rowSelector)).toBeNull();
+    expect(
+      container.querySelector(`[data-testid="sidebar-project-chevron-${PROJECT_ID}"]`),
+    ).toBeNull();
+    act(() => container.querySelector<HTMLElement>(headerSelector)!.click());
+    expect(opened).toEqual([{ serverId: SERVER_A, workspaceId: "solo" }]);
+
+    act(() => {
+      useSidebarViewStore.setState({ flattenSingleWorkspaceProjects: false });
+    });
+    await expect.poll(() => container.querySelector(rowSelector)).not.toBeNull();
   });
 });
 

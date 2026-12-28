@@ -51,6 +51,8 @@ interface SidebarViewStoreState {
   groupMode: SidebarGroupMode;
   workspaceSort: SidebarSort;
   showBackground: boolean;
+  /** Project grouping shows a project with one workspace as one row that opens it. */
+  flattenSingleWorkspaceProjects: boolean;
   // Empty means "all hosts". A non-empty list pins the sidebar to those hosts.
   hostFilters: string[];
   /**
@@ -66,6 +68,7 @@ interface SidebarViewStoreState {
   projectFilters: string[];
   labelFilter: SidebarLabelFilter;
   toggleBackground: () => void;
+  toggleFlattenSingleWorkspaceProjects: () => void;
   setGroupMode: (mode: SidebarGroupMode) => void;
   setWorkspaceSort: (sort: SidebarSort) => void;
   toggleHostFilter: (serverId: string) => void;
@@ -82,6 +85,7 @@ interface SidebarViewPersistedState {
   groupMode: SidebarGroupMode;
   workspaceSort: SidebarSort;
   showBackground: boolean;
+  flattenSingleWorkspaceProjects: boolean;
   hostFilters: string[];
   projectFilters: string[];
   labelFilter: SidebarLabelFilter;
@@ -96,6 +100,7 @@ const SidebarLabelFilterSchema = z.object({
 const SidebarViewPersistedStateSchema = z.object({
   workspaceSort: z.enum(SIDEBAR_SORTS).optional(),
   showBackground: z.boolean().optional(),
+  flattenSingleWorkspaceProjects: z.boolean().optional(),
   groupMode: PersistedSidebarGroupModeSchema.optional(),
   hostFilters: z.array(z.string()).optional(),
   hostFilter: z.string().nullable().optional(),
@@ -140,6 +145,7 @@ export function migrateSidebarViewState(persistedState: unknown): SidebarViewPer
   if (!result.success) {
     return {
       showBackground: false,
+      flattenSingleWorkspaceProjects: false,
       groupMode: "project",
       workspaceSort: "created",
       hostFilters: [],
@@ -153,6 +159,7 @@ export function migrateSidebarViewState(persistedState: unknown): SidebarViewPer
   if (legacyGroupMode) {
     return {
       showBackground: false,
+      flattenSingleWorkspaceProjects: false,
       groupMode: legacyGroupMode,
       workspaceSort: "created",
       hostFilters: [],
@@ -163,6 +170,7 @@ export function migrateSidebarViewState(persistedState: unknown): SidebarViewPer
 
   return {
     showBackground: state.showBackground ?? false,
+    flattenSingleWorkspaceProjects: state.flattenSingleWorkspaceProjects ?? false,
     groupMode: readGroupMode(state.groupMode),
     workspaceSort: state.workspaceSort ?? "created",
     hostFilters: readHostFilters(state),
@@ -202,12 +210,17 @@ export const useSidebarViewStore = create<SidebarViewStoreState>()(
   persist(
     (set) => ({
       showBackground: false,
+      flattenSingleWorkspaceProjects: false,
       groupMode: "project",
       workspaceSort: "created",
       hostFilters: [],
       projectFilters: [],
       labelFilter: emptyLabelFilter(),
       toggleBackground: () => set((state) => ({ showBackground: !state.showBackground })),
+      toggleFlattenSingleWorkspaceProjects: () =>
+        set((state) => ({
+          flattenSingleWorkspaceProjects: !state.flattenSingleWorkspaceProjects,
+        })),
       setGroupMode: (mode) => set({ groupMode: mode }),
       setWorkspaceSort: (workspaceSort) => set({ workspaceSort }),
       toggleHostFilter: (serverId) =>
@@ -250,6 +263,7 @@ export const useSidebarViewStore = create<SidebarViewStoreState>()(
       ),
       partialize: (state) => ({
         showBackground: state.showBackground ?? false,
+        flattenSingleWorkspaceProjects: state.flattenSingleWorkspaceProjects,
         groupMode: state.groupMode,
         workspaceSort: state.workspaceSort,
         hostFilters: state.hostFilters,

@@ -1430,6 +1430,7 @@ export const en = {
     },
     display: {
       showBackground: "Show background",
+      flattenSingleWorkspaceProjects: "Open single-workspace projects directly",
       trigger: "Display preferences",
       heading: "Display",
       sort: {

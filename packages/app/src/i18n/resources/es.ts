@@ -1456,6 +1456,7 @@ export const es: TranslationResources = {
     },
     display: {
       showBackground: "Mostrar espacios en segundo plano",
+      flattenSingleWorkspaceProjects: "Abrir directamente proyectos con un solo espacio",
       trigger: "Preferencias de visualización",
       heading: "Visualización",
       sort: {

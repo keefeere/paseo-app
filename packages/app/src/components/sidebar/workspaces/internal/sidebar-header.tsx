@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState, type Ref } from "react";
+import { memo, useCallback, useMemo, useState, useSyncExternalStore, type Ref } from "react";
 import { router, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Text, View, type PointerEvent } from "react-native";
@@ -54,8 +54,10 @@ import { buildNewWorkspaceRoute, buildProjectSettingsRoute } from "@/utils/host-
 import { resolveProjectCreateHost } from "@/utils/sidebar-project-row-model";
 import { getStatusDotColor } from "@/utils/status-dot-color";
 import { OpenInFileManagerMenuItem } from "@/workspace/open-in-file-manager/menu-item";
-import { useSidebarModelStores } from "./model-provider";
+import { SidebarWorkspaceShortcutBadge } from "@/components/sidebar/sidebar-workspace-row-content";
+import { useSidebarModelStores, useSidebarRowShortcut } from "./model-provider";
 import { resolveNoProjectCreateServerId } from "./projection";
+import { useSidebarWorkspaceSwitch } from "./sidebar-workspace-switch-context";
 import type { CreateTarget, Fold, Header, Mark, ProjectHeaderMenu } from "./types";
 
 const ThemedExternalLink = withUnistyles(ExternalLink);
@@ -287,6 +289,9 @@ function GroupHeaderWithMenu({
     displayName: menu.projectName,
     hosts: menu.hosts,
   });
+  const { openWorkspace } = useSidebarWorkspaceSwitch();
+  const openedWorkspace = header.open ?? null;
+  const selected = useIsOpenedWorkspaceSelected(openedWorkspace?.workspaceKey ?? null);
 
   const interaction = useLongPressDragInteraction({
     drag,
@@ -304,9 +309,24 @@ function GroupHeaderWithMenu({
       interaction.didLongPressRef.current = false;
       return;
     }
+    if (openedWorkspace) {
+      openWorkspace({
+        serverId: openedWorkspace.serverId,
+        workspaceId: openedWorkspace.workspaceId,
+      });
+      return;
+    }
     if (header.collapsed) onExpand?.();
     onToggleFold(header.fold);
-  }, [header.collapsed, header.fold, interaction.didLongPressRef, onExpand, onToggleFold]);
+  }, [
+    header.collapsed,
+    header.fold,
+    interaction.didLongPressRef,
+    onExpand,
+    onToggleFold,
+    openedWorkspace,
+    openWorkspace,
+  ]);
 
   const handlePointerEnter = useCallback(
     (event: PointerEvent) => {
@@ -330,15 +350,20 @@ function GroupHeaderWithMenu({
       styles.groupHeaderWithMenu,
       isDragging && styles.groupHeaderDragging,
       isHovered && sidebarGroupStyles.headerHovered,
+      selected && styles.groupHeaderSelected,
     ],
-    [isDragging, isHovered],
+    [isDragging, isHovered, selected],
   );
   const backdrop = getSidebarRowBackdrop({
     isDragging,
     isHighlighted,
-    selected: false,
+    selected,
     isHovered,
   });
+  const accessibilityState = useMemo(
+    () => (openedWorkspace ? { selected } : { expanded: !header.collapsed }),
+    [header.collapsed, openedWorkspace, selected],
+  );
 
   return (
     <ContextMenu open={contextMenuOpen} onOpenChange={handleContextMenuOpenChange}>
@@ -352,7 +377,8 @@ function GroupHeaderWithMenu({
         <ContextMenuTrigger
           enabledOnMobile={false}
           accessibilityRole="button"
-          aria-expanded={!header.collapsed}
+          accessibilityState={accessibilityState}
+          aria-expanded={openedWorkspace ? undefined : !header.collapsed}
           style={rowStyle}
           highlightStyle={sidebarGroupStyles.headerPressed}
           onHighlightChange={setIsHighlighted}
@@ -517,7 +543,8 @@ function GroupHeaderBody({
     header.chevron === "afterTitle" || (header.chevron === "adaptive" && isTouchSizing);
   const showTrailingChevron =
     header.chevron === "trailing" || (header.chevron === "adaptive" && !isTouchSizing);
-  const hasTrailingActions = create !== null || showTrailingChevron;
+  const openedWorkspace = header.open ?? null;
+  const hasTrailingActions = create !== null || showTrailingChevron || openedWorkspace !== null;
 
   let createAccessibilityLabel = "";
   if (create) {
@@ -552,6 +579,9 @@ function GroupHeaderBody({
       </View>
       {hasTrailingActions ? (
         <View style={sidebarGroupStyles.trailingActions}>
+          {openedWorkspace ? (
+            <OpenedWorkspaceShortcut workspaceKey={openedWorkspace.workspaceKey} />
+          ) : null}
           {create ? (
             <SidebarGroupNewWorkspaceButton
               accessibilityLabel={createAccessibilityLabel}
@@ -565,6 +595,28 @@ function GroupHeaderBody({
       ) : null}
     </>
   );
+}
+
+/** Whether the workspace a flattened project header opens is the selected one. */
+function useIsOpenedWorkspaceSelected(workspaceKey: string | null): boolean {
+  const stores = useSidebarModelStores();
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      workspaceKey === null ? () => {} : stores.selectionStore.subscribeKey(workspaceKey, listener),
+    [stores, workspaceKey],
+  );
+  const getSnapshot = useCallback(
+    () => workspaceKey !== null && stores.selectionStore.isKeySelected(workspaceKey),
+    [stores, workspaceKey],
+  );
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+/** The shortcut number of a flattened project's workspace, shown where its row would show it. */
+function OpenedWorkspaceShortcut({ workspaceKey }: { workspaceKey: string }) {
+  const shortcutNumber = useSidebarRowShortcut(workspaceKey);
+  if (shortcutNumber === null) return null;
+  return <SidebarWorkspaceShortcutBadge number={shortcutNumber} />;
 }
 
 function GroupHeaderMark({
@@ -702,6 +754,9 @@ const styles = StyleSheet.create((theme) => ({
   groupHeaderWithMenu: {
     position: "relative",
     justifyContent: "space-between",
+  },
+  groupHeaderSelected: {
+    backgroundColor: theme.colors.surfaceSidebarSelected,
   },
   groupHeaderDragging: {
     backgroundColor: theme.colors.surfaceSidebarSelected,

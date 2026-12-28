@@ -139,6 +139,7 @@ function baseInput(overrides: Partial<ProjectionInput> = {}): ProjectionInput {
     workspacesCollapsed: false,
     collapsedProjectKeys: new Set(),
     collapsedWorkspaceGroupKeys: new Set(),
+    singleWorkspaceProjectKeys: new Set(),
     t: i18n.t,
     expanded: new Set(),
     badges: new Map(),
@@ -339,6 +340,82 @@ describe("buildSidebarProjection (unified Phase 2 data model)", () => {
         }),
       },
     ]);
+  });
+
+  describe("single-workspace project flattening", () => {
+    function flattenInput(overrides: Partial<ProjectionInput> = {}) {
+      const only = makeWorkspace("only", "needs_input");
+      return baseInput({
+        projects: [makeProject([only.placement])],
+        pinnedKeys: { pinnedWorkspaceKeys: [], pinnedAtByKey: {} },
+        workspaceEntriesByKey: new Map([[only.entry.workspaceKey, only.entry]]),
+        singleWorkspaceProjectKeys: new Set(["project"]),
+        ...overrides,
+      });
+    }
+
+    it("shows the project as one header that opens its only workspace", () => {
+      const projection = buildSidebarProjection(flattenInput());
+      const section = findSection(projection.sections, "project:project")!;
+
+      expect(section.header).toMatchObject({
+        title: "Project",
+        chevron: "none",
+        collapsed: false,
+        open: { workspaceKey: "srv:only", serverId: "srv", workspaceId: "only" },
+        mark: { kind: "icon", status: "needs_input" },
+        menu: { viewKey: "project" },
+        create: expect.objectContaining({ kind: "inProject" }),
+      });
+      expect(section.rows).toBeNull();
+      expect(section.body).toEqual([]);
+      expect(collectVisibleKeys(projection.sections, null)).toEqual(["srv:only"]);
+      expect(projection.shortcuts.shortcutTargets).toEqual([
+        { serverId: "srv", workspaceId: "only" },
+      ]);
+    });
+
+    it("ignores a fold saved before the project was flattened", () => {
+      const input = flattenInput({ collapsedProjectKeys: new Set(["project"]) });
+      const projection = buildSidebarProjection(input);
+
+      expect(findSection(projection.sections, "project:project")?.header?.collapsed).toBe(false);
+      expect(projection.shortcuts.shortcutTargets).toEqual([
+        { serverId: "srv", workspaceId: "only" },
+      ]);
+      expect(buildSidebarShortcutsProjection(input).shortcuts.shortcutTargets).toEqual([
+        { serverId: "srv", workspaceId: "only" },
+      ]);
+    });
+
+    it("keeps the project header and its create row when the only workspace is pinned", () => {
+      const only = makeWorkspace("only", "running");
+      const projection = buildSidebarProjection(
+        flattenInput({
+          pinnedKeys: {
+            pinnedWorkspaceKeys: [only.placement.workspaceKey],
+            pinnedAtByKey: { [only.placement.workspaceKey]: "2026-07-12T12:00:00.000Z" },
+          },
+        }),
+      );
+      const section = findSection(projection.sections, "project:project")!;
+
+      expect(section.header?.open).toBeUndefined();
+      expect(section.header?.chevron).toBe("adaptive");
+      expect(section.body).toEqual([
+        { kind: "create", target: expect.objectContaining({ kind: "inProject" }) },
+      ]);
+    });
+
+    it("keeps workspace rows for projects outside the flattened set", () => {
+      const projection = buildSidebarProjection(
+        flattenInput({ singleWorkspaceProjectKeys: new Set() }),
+      );
+      const section = findSection(projection.sections, "project:project")!;
+
+      expect(section.header?.open).toBeUndefined();
+      expect(sectionRowIds(section)).toEqual(["only"]);
+    });
   });
 
   it("handles collapsed peeks at both section and group levels without numbering them in shortcuts", () => {

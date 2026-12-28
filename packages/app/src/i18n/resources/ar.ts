@@ -1435,6 +1435,7 @@ export const ar: TranslationResources = {
     },
     display: {
       showBackground: "إظهار مساحات العمل في الخلفية",
+      flattenSingleWorkspaceProjects: "فتح المشاريع ذات مساحة العمل الواحدة مباشرة",
       trigger: "تفضيلات العرض",
       heading: "العرض",
       sort: {

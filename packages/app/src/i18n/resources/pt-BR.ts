@@ -1446,6 +1446,7 @@ export const ptBR: TranslationResources = {
     },
     display: {
       showBackground: "Mostrar espaços em segundo plano",
+      flattenSingleWorkspaceProjects: "Abrir diretamente projetos com um só espaço",
       trigger: "Preferências de exibição",
       heading: "Exibição",
       sort: {

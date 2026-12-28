@@ -441,6 +441,9 @@ function useSidebarFilteredData(options: {
 }) {
   const list = useSidebarWorkspacesList({ enabled: true, demandEnabled: options.demandEnabled });
   const showBackground = useSidebarViewStore((state) => state.showBackground);
+  const flattenSingleWorkspaceProjects = useSidebarViewStore(
+    (state) => state.flattenSingleWorkspaceProjects,
+  );
   const groupMode = useSidebarViewStore((state) => state.groupMode);
   const workspaceSort = useSidebarViewStore((state) => state.workspaceSort);
   const labelFilter = useSidebarViewStore((state) => state.labelFilter);
@@ -574,6 +577,22 @@ function useSidebarFilteredData(options: {
     visibleWorkspaceKeys,
   ]);
 
+  // Counted before the label and project filters: narrowing the sidebar must not flatten a
+  // project that has other workspaces. Hidden background workspaces do not count.
+  const singleWorkspaceProjectKeys = useMemo(() => {
+    if (!flattenSingleWorkspaceProjects) return EMPTY_STRING_SET;
+    const keys = new Set<string>();
+    for (const project of list.projects) {
+      const shown = showBackground
+        ? project.workspaces
+        : project.workspaces.filter(
+            (workspace) => workspaceEntriesByKey.get(workspace.workspaceKey)?.background !== true,
+          );
+      if (shown.length === 1) keys.add(project.viewKey);
+    }
+    return keys;
+  }, [flattenSingleWorkspaceProjects, list.projects, showBackground, workspaceEntriesByKey]);
+
   const pinnable = useMemo(
     () => ({ projects: filteredProjects, unownedWorkspaces: filteredUnownedWorkspaces }),
     [filteredProjects, filteredUnownedWorkspaces],
@@ -597,6 +616,7 @@ function useSidebarFilteredData(options: {
     filteredWorkspaceEntriesByKey,
     filteredProjects,
     filteredUnownedWorkspaces,
+    singleWorkspaceProjectKeys,
     pinnedKeys,
   };
 }
@@ -802,6 +822,7 @@ function SidebarVisualProducerCore({
           workspacesCollapsed: data.workspacesCollapsed,
           collapsedProjectKeys: data.collapsedProjectKeys,
           collapsedWorkspaceGroupKeys: data.collapsedWorkspaceGroupKeys,
+          singleWorkspaceProjectKeys: data.singleWorkspaceProjectKeys,
           t,
           expanded: effectiveExpanded,
           badges,
@@ -833,6 +854,7 @@ function SidebarVisualProducerCore({
       data.pinnedCollapsed,
       data.pinnedKeys,
       data.pinnedWorkspaceOrder,
+      data.singleWorkspaceProjectKeys,
       data.workspaceSort,
       data.workspacesCollapsed,
       effectiveExpanded,
@@ -922,6 +944,7 @@ function SidebarShortcutProducer({ stores }: { stores: SidebarModelStores }): nu
           workspacesCollapsed: data.workspacesCollapsed,
           collapsedProjectKeys: data.collapsedProjectKeys,
           collapsedWorkspaceGroupKeys: data.collapsedWorkspaceGroupKeys,
+          singleWorkspaceProjectKeys: data.singleWorkspaceProjectKeys,
           t,
         },
         stores.shortcutStore.getSnapshot().shortcutModel,
@@ -938,6 +961,7 @@ function SidebarShortcutProducer({ stores }: { stores: SidebarModelStores }): nu
       data.pinnedCollapsed,
       data.pinnedKeys,
       data.pinnedWorkspaceOrder,
+      data.singleWorkspaceProjectKeys,
       data.workspaceSort,
       data.workspacesCollapsed,
       stores.shortcutStore,

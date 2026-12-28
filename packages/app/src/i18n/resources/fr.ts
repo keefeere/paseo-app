@@ -1450,6 +1450,7 @@ export const fr: TranslationResources = {
     },
     display: {
       showBackground: "Afficher les espaces en arrière-plan",
+      flattenSingleWorkspaceProjects: "Ouvrir directement les projets à un seul espace",
       trigger: "Préférences d’affichage",
       heading: "Affichage",
       sort: {

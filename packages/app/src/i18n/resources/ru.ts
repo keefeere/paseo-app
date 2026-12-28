@@ -1444,6 +1444,7 @@ export const ru: TranslationResources = {
     },
     display: {
       showBackground: "Показать фоновые пространства",
+      flattenSingleWorkspaceProjects: "Открывать проекты с одним пространством сразу",
       trigger: "Настройки отображения",
       heading: "Отображение",
       sort: {

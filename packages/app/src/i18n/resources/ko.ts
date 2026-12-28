@@ -1426,6 +1426,7 @@ export const ko: TranslationResources = {
     },
     display: {
       showBackground: "백그라운드 표시",
+      flattenSingleWorkspaceProjects: "워크스페이스가 하나인 프로젝트 바로 열기",
       trigger: "표시 설정",
       heading: "표시",
       sort: {

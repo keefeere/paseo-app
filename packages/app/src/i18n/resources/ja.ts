@@ -1433,6 +1433,7 @@ export const ja: TranslationResources = {
     },
     display: {
       showBackground: "バックグラウンドを表示",
+      flattenSingleWorkspaceProjects: "ワークスペースが1つのプロジェクトを直接開く",
       trigger: "表示設定",
       heading: "表示",
       sort: {
