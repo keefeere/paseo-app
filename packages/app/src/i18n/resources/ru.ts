@@ -100,6 +100,17 @@ export const ru: TranslationResources = {
     total: "Совпадений: {{total}}",
   },
   common: {
+    time: {
+      justNow: "только что",
+      now: "сейчас",
+      ago: "{{time}} назад",
+      seconds: "{{count}} с",
+      minutes: "{{count}} мин",
+      hours: "{{count}} ч",
+      days: "{{count}} дн",
+      minutesSeconds: "{{minutes}} мин {{seconds}} с",
+      hoursMinutes: "{{hours}} ч {{minutes}} мин",
+    },
     bottomSheetBackdrop: "Фон нижней панели",
     back: "Назад",
     loading: "Загрузка...",

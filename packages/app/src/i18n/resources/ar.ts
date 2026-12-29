@@ -99,6 +99,17 @@ export const ar: TranslationResources = {
     total: "{{total}} تطابقات",
   },
   common: {
+    time: {
+      justNow: "قبل لحظات",
+      now: "الآن",
+      ago: "منذ {{time}}",
+      seconds: "{{count}} ث",
+      minutes: "{{count}} د",
+      hours: "{{count}} س",
+      days: "{{count}} ي",
+      minutesSeconds: "{{minutes}} د {{seconds}} ث",
+      hoursMinutes: "{{hours}} س {{minutes}} د",
+    },
     bottomSheetBackdrop: "خلفية اللوحة السفلية",
     back: "خلف",
     loading: "تحميل...",

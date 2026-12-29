@@ -100,6 +100,17 @@ export const ja: TranslationResources = {
     total: "{{total}} 件の一致",
   },
   common: {
+    time: {
+      justNow: "たった今",
+      now: "今",
+      ago: "{{time}}前",
+      seconds: "{{count}}秒",
+      minutes: "{{count}}分",
+      hours: "{{count}}時間",
+      days: "{{count}}日",
+      minutesSeconds: "{{minutes}}分{{seconds}}秒",
+      hoursMinutes: "{{hours}}時間{{minutes}}分",
+    },
     bottomSheetBackdrop: "ボトムシートの背景",
     back: "戻る",
     loading: "読み込み中...",

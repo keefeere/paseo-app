@@ -97,6 +97,17 @@ export const en = {
     total: "{{total}} matches",
   },
   common: {
+    time: {
+      justNow: "just now",
+      now: "now",
+      ago: "{{time}} ago",
+      seconds: "{{count}}s",
+      minutes: "{{count}}m",
+      hours: "{{count}}h",
+      days: "{{count}}d",
+      minutesSeconds: "{{minutes}}m {{seconds}}s",
+      hoursMinutes: "{{hours}}h {{minutes}}m",
+    },
     bottomSheetBackdrop: "Bottom sheet backdrop",
     back: "Back",
     loading: "Loading...",

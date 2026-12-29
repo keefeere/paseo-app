@@ -99,6 +99,17 @@ export const ko: TranslationResources = {
     total: "일치 항목 {{total}}개",
   },
   common: {
+    time: {
+      justNow: "방금",
+      now: "지금",
+      ago: "{{time}} 전",
+      seconds: "{{count}}초",
+      minutes: "{{count}}분",
+      hours: "{{count}}시간",
+      days: "{{count}}일",
+      minutesSeconds: "{{minutes}}분 {{seconds}}초",
+      hoursMinutes: "{{hours}}시간 {{minutes}}분",
+    },
     bottomSheetBackdrop: "하단 시트 배경",
     back: "뒤로",
     loading: "불러오는 중...",

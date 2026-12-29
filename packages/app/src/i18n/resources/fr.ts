@@ -100,6 +100,17 @@ export const fr: TranslationResources = {
     total: "{{total}} résultats",
   },
   common: {
+    time: {
+      justNow: "à l'instant",
+      now: "maintenant",
+      ago: "il y a {{time}}",
+      seconds: "{{count}} s",
+      minutes: "{{count}} min",
+      hours: "{{count}} h",
+      days: "{{count}} j",
+      minutesSeconds: "{{minutes}} min {{seconds}} s",
+      hoursMinutes: "{{hours}} h {{minutes}} min",
+    },
     bottomSheetBackdrop: "Arrière-plan du panneau inférieur",
     back: "Retour",
     loading: "Chargement…",

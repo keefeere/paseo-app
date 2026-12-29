@@ -99,6 +99,17 @@ export const zhCN: TranslationResources = {
     total: "{{total}} 个匹配项",
   },
   common: {
+    time: {
+      justNow: "刚刚",
+      now: "现在",
+      ago: "{{time}}前",
+      seconds: "{{count}} 秒",
+      minutes: "{{count}} 分钟",
+      hours: "{{count}} 小时",
+      days: "{{count}} 天",
+      minutesSeconds: "{{minutes}} 分 {{seconds}} 秒",
+      hoursMinutes: "{{hours}} 小时 {{minutes}} 分",
+    },
     bottomSheetBackdrop: "底部面板背景",
     back: "返回",
     loading: "加载中...",

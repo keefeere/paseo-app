@@ -153,3 +153,24 @@ describe("formatMessageTimestamp", () => {
     expect(formatted).toMatch(/2026/);
   });
 });
+
+describe("localized relative time", () => {
+  it("words relative times, durations and the compact prose in the active language", async () => {
+    const { i18n } = await import("@/i18n/i18next");
+    const previous = i18n.language;
+    const now = new Date("2026-07-16T12:00:00.000Z");
+    await i18n.changeLanguage("uk");
+    try {
+      expect(formatTimeAgo(new Date("2026-07-16T11:55:00.000Z"), now)).toBe("5 хв тому");
+      expect(formatTimeAgo(new Date("2026-07-16T11:59:30.000Z"), now)).toBe("щойно");
+      expect(formatCompactTimeAgo(new Date("2026-07-16T10:00:00.000Z"), now)).toBe("2 год");
+      expect(formatCompactTimeAgoAsProse("2 год")).toBe("2 год тому");
+      expect(formatCompactTimeAgoAsProse("зараз")).toBe("щойно");
+      // A date that starts with a digit is not an elapsed count.
+      expect(formatCompactTimeAgoAsProse("15 січ.")).toBe("15 січ.");
+      expect(formatDuration(132_000)).toBe("2 хв 12 с");
+    } finally {
+      await i18n.changeLanguage(previous);
+    }
+  });
+});

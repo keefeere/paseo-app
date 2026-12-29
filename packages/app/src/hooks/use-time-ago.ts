@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { subscribeToRelativeTimeTick, type TickResolution } from "@/utils/relative-time-ticker";
 import { describeCompactTimeAgo, describeTimeAgo, type RelativeTimeLabel } from "@/utils/time";
 
@@ -34,27 +35,38 @@ function useRelativeTimeLabel(
   // Keyed on the instant, not the Date object: the store parses a fresh Date on every payload, so
   // depending on identity would tear down and rebuild the subscription for an unchanged time.
   const time = date === null ? null : date.getTime();
+  // Labels are translated outside React, so a language change re-describes them: a date past a
+  // week never ticks again.
+  const { i18n } = useTranslation();
+  const language = i18n.language;
   // The label remembers which instant it describes. When a row is handed another time, as a
   // recycled list row is, the first render describes the new time instead of painting the old one.
-  const [ticked, setTicked] = useState(() => ({ time, label: describeTime(time, describe) }));
-  const label = ticked.time === time ? ticked.label : describeTime(time, describe);
+  const [ticked, setTicked] = useState(() => ({
+    time,
+    language,
+    label: describeTime(time, describe),
+  }));
+  const label =
+    ticked.time === time && ticked.language === language
+      ? ticked.label
+      : describeTime(time, describe);
 
   useEffect(() => {
     if (time === null) {
-      setTicked(sameLabel(time, ""));
+      setTicked(sameLabel(time, language, ""));
       return undefined;
     }
 
     const source = new Date(time);
     let current = describe(source);
-    setTicked(sameLabel(time, current.label));
+    setTicked(sameLabel(time, language, current.label));
 
     let unsubscribe: (() => void) | null = null;
 
     const handleTick = () => {
       const next = describe(source);
       if (next.label !== current.label) {
-        setTicked({ time, label: next.label });
+        setTicked({ time, language, label: next.label });
       }
       if (next.resolution !== current.resolution) {
         // Aged into a slower tier — or out of them entirely.
@@ -76,7 +88,7 @@ function useRelativeTimeLabel(
     return () => {
       unsubscribe?.();
     };
-  }, [time, describe]);
+  }, [time, describe, language]);
 
   return label;
 }
@@ -86,7 +98,9 @@ function describeTime(time: number | null, describe: (date: Date) => RelativeTim
 }
 
 /** Keeps the state object when it already says this, so a mount does not re-render for nothing. */
-function sameLabel(time: number | null, label: string) {
-  return (previous: { time: number | null; label: string }) =>
-    previous.time === time && previous.label === label ? previous : { time, label };
+function sameLabel(time: number | null, language: string, label: string) {
+  return (previous: { time: number | null; language: string; label: string }) =>
+    previous.time === time && previous.language === language && previous.label === label
+      ? previous
+      : { time, language, label };
 }

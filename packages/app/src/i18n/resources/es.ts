@@ -100,6 +100,17 @@ export const es: TranslationResources = {
     total: "{{total}} coincidencias",
   },
   common: {
+    time: {
+      justNow: "justo ahora",
+      now: "ahora",
+      ago: "hace {{time}}",
+      seconds: "{{count}} s",
+      minutes: "{{count}} min",
+      hours: "{{count}} h",
+      days: "{{count}} d",
+      minutesSeconds: "{{minutes}} min {{seconds}} s",
+      hoursMinutes: "{{hours}} h {{minutes}} min",
+    },
     bottomSheetBackdrop: "Fondo del panel inferior",
     back: "Atrás",
     loading: "Cargando...",

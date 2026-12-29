@@ -95,6 +95,17 @@ export const uk = {
     total: "Збігів: {{total}}",
   },
   common: {
+    time: {
+      justNow: "щойно",
+      now: "зараз",
+      ago: "{{time}} тому",
+      seconds: "{{count}} с",
+      minutes: "{{count}} хв",
+      hours: "{{count}} год",
+      days: "{{count}} дн",
+      minutesSeconds: "{{minutes}} хв {{seconds}} с",
+      hoursMinutes: "{{hours}} год {{minutes}} хв",
+    },
     bottomSheetBackdrop: "Тло нижньої панелі",
     back: "Назад",
     loading: "Завантаження...",
