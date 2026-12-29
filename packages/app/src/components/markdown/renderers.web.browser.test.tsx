@@ -3,9 +3,10 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { preloadMarkdownParser } from "react-native-enriched-markdown";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { AssistantFileLinkResolverProvider } from "@/assistant-file-links";
+import type { ChatLinkDestination } from "@/assistant-file-links/chat-link-behavior";
 import { ToastApiProvider } from "@/contexts/toast-api-context";
 import { ForgeShorthandProvider } from "@/git/forge-shorthand";
 import { i18n } from "@/i18n/i18next";
@@ -13,6 +14,13 @@ import { MarkdownRenderer } from "./renderer";
 import { WEB_RENDERERS } from "./renderers.web";
 import { PENDING_MARKDOWN_LINK } from "./streaming";
 import { MarkdownStreamingContext } from "./streaming-context";
+
+const chatLinkBehavior = vi.hoisted(() => ({
+  resolveChatLinkDestination: vi.fn(
+    async (_url: string): Promise<ChatLinkDestination> => "external",
+  ),
+}));
+vi.mock("@/assistant-file-links/chat-link-behavior", () => chatLinkBehavior);
 
 const Link = WEB_RENDERERS.link;
 const LINK_TEXT = "src/index.ts";
@@ -145,13 +153,21 @@ const TEST_FORGE_WEB = { host: "github.com", referenceRepository: "paseo-app/pas
 
 function renderMarkdownWithProviders(
   text: string,
-  options: { workspaceRoot?: string; forgeShorthand?: boolean; streaming?: boolean } = {},
+  options: {
+    workspaceRoot?: string;
+    forgeShorthand?: boolean;
+    streaming?: boolean;
+    onOpenBrowserUrl?: (url: string, options?: { side: boolean }) => void;
+  } = {},
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   let content: ReactNode = <MarkdownRenderer text={text} streaming={options.streaming} />;
   if (options.workspaceRoot) {
     content = (
-      <AssistantFileLinkResolverProvider workspaceRoot={options.workspaceRoot}>
+      <AssistantFileLinkResolverProvider
+        workspaceRoot={options.workspaceRoot}
+        onOpenBrowserUrl={options.onOpenBrowserUrl}
+      >
         {content}
       </AssistantFileLinkResolverProvider>
     );
@@ -295,6 +311,22 @@ describe("web Markdown link tooltips", () => {
     await expect
       .element(tooltip)
       .toHaveTextContent("https://github.com/paseo-app/paseo/issues/123");
+  });
+
+  it("opens a pressed forge reference where the chat link setting says", async () => {
+    chatLinkBehavior.resolveChatLinkDestination.mockResolvedValueOnce("in-app-side");
+    const onOpenBrowserUrl = vi.fn();
+    renderMarkdownWithProviders("Fixed in #123.", {
+      workspaceRoot: "/repo",
+      forgeShorthand: true,
+      onOpenBrowserUrl,
+    });
+
+    await page.getByRole("link", { name: "#123", exact: true }).click();
+
+    const url = "https://github.com/paseo-app/paseo/issues/123";
+    await expect.poll(() => onOpenBrowserUrl.mock.calls).toEqual([[url, { side: true }]]);
+    expect(chatLinkBehavior.resolveChatLinkDestination).toHaveBeenCalledWith(url);
   });
 
   it("shows destination tooltips for www autolinks and mailto links", async () => {

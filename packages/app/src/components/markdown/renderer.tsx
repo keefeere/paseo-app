@@ -340,7 +340,12 @@ const MarkdownPart = memo(function MarkdownPart({
     const command = commandHints && matchCommandLink(url, sourceType, commandHints.names);
     if (command) return { kind: "command", command };
     const forgeUrl = sourceType === "text" ? activeForgeShorthand?.resolve(url) : null;
-    if (forgeUrl) return { kind: "web", url: forgeUrl };
+    if (forgeUrl) {
+      // Opens where a written link to the same URL would, so a chat honours the chat link setting.
+      return httpsOnly
+        ? { kind: "web", url: forgeUrl }
+        : { kind: "source", source: { href: forgeUrl } };
+    }
     if (httpsOnly) {
       // The parser still autolinks bare http, www and email text; only https links open.
       const safe = pluginOverviewUrl(url);
