@@ -9,7 +9,6 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -927,16 +926,16 @@ function runForkFinalize({ results, assets }) {
     mkdirSync(join(work, "release-manifests", "windows-manifest"), { recursive: true });
     // Copies, not a symlink: isMainModule compares the script path with its real path.
     mkdirSync(join(work, "scripts"));
-    for (const name of [
-      "github-release.mjs",
-      "is-main-module.mjs",
-      "merge-mac-manifest.mjs",
-      "stamp-rollout.mjs",
-      "validate-desktop-manifests.mjs",
-    ]) {
+    for (const name of ["github-release.mjs", "is-main-module.mjs"]) {
       copyFileSync(new URL(`scripts/${name}`, repoRoot), join(work, "scripts", name));
     }
-    symlinkSync(new URL("node_modules", repoRoot).pathname, join(work, "node_modules"));
+    // The CI job that runs this file has no node_modules, so the YAML scripts only record calls.
+    for (const name of ["stamp-rollout.mjs", "validate-desktop-manifests.mjs"]) {
+      writeFileSync(
+        join(work, "scripts", name),
+        `import fs from "node:fs";\nfs.appendFileSync(process.env.GH_LOG, "${name} " + process.argv.slice(2).join(" ") + "\\n");\n`,
+      );
+    }
     writeFileSync(
       join(work, "release-manifests", "windows-manifest", "beta.yml"),
       "version: 0.22.4-beta.906\npath: Paseo-Setup-0.22.4-beta.906-x64.exe\n",
@@ -986,6 +985,7 @@ test("a fork Windows dispatch adds beta.yml and leaves the published Linux manif
 
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.gh, /^release upload v0\.22\.4-beta\.906 \S+\/final\/beta\.yml --clobber/m);
+  assert.match(run.gh, /^stamp-rollout\.mjs .*--rollout-hours 0 \S+\/final\/beta\.yml$/m);
   assert.doesNotMatch(run.gh, /beta-linux\.yml|release download|delete-asset/);
   assert.match(run.gh, /^release edit v0\.22\.4-beta\.906 .*--draft=false .*--prerelease$/m);
 });
