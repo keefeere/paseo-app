@@ -38,6 +38,8 @@ export interface OsSocketOwnerVerifierDeps {
 const LINUX_LOOPBACK_IPV4_HEX = "0100007F";
 const LINUX_LOOPBACK_IPV4_MAPPED_IPV6_HEX = "0000000000000000FFFF00000100007F";
 const LOOKUP_TIMEOUT_MS = 3_000;
+// The first Windows lookup starts PowerShell and loads NetTCPIP and CIM, which can take over 3s.
+const WINDOWS_LOOKUP_TIMEOUT_MS = 15_000;
 const WINDOWS_WORKER_SCRIPT = [
   "$selfSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value;",
   "$cache = @{};",
@@ -141,13 +143,22 @@ export function parseWindowsLoopbackSocketOwner(output: string): string | null {
   return /^S-1-\d+(?:-\d+)+$/u.test(sid) ? sid : null;
 }
 
+function spawnWindowsPowerShell(command: string, args: string[]): ChildProcessWithoutNullStreams {
+  return nodeSpawn(command, args, { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+}
+
 /**
  * Keeps a single warm PowerShell worker on Windows so parallel browser
  * connections do not each pay PowerShell startup + NetTCPIP/WMI cold boot.
  * Serializes line-delimited `<clientPort> <serverPort>` lookups and resets
  * cleanly on timeout or process exit.
  */
-function createPersistentWindowsPowerShellWorker(): WindowsSocketOwnerWorker {
+export function createPersistentWindowsPowerShellWorker(
+  spawnWorker: (
+    command: string,
+    args: string[],
+  ) => ChildProcessWithoutNullStreams = spawnWindowsPowerShell,
+): WindowsSocketOwnerWorker {
   let child: ChildProcessWithoutNullStreams | null = null;
   let stdoutBuffer = "";
   let disposed = false;
@@ -188,14 +199,12 @@ function createPersistentWindowsPowerShellWorker(): WindowsSocketOwnerWorker {
     if (child && !child.killed && child.exitCode === null) {
       return child;
     }
-    const proc = nodeSpawn(
-      "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_WORKER_SCRIPT],
-      {
-        stdio: ["pipe", "pipe", "pipe"],
-        windowsHide: true,
-      },
-    );
+    const proc = spawnWorker("powershell.exe", [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      WINDOWS_WORKER_SCRIPT,
+    ]);
     child = proc;
     stdoutBuffer = "";
 
@@ -241,7 +250,7 @@ function createPersistentWindowsPowerShellWorker(): WindowsSocketOwnerWorker {
       if (active === next) {
         failActiveAndReset();
       }
-    }, LOOKUP_TIMEOUT_MS);
+    }, WINDOWS_LOOKUP_TIMEOUT_MS);
     next.timer.unref?.();
 
     try {

@@ -1,10 +1,14 @@
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import { EventEmitter } from "node:events";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   createOsSocketOwnerVerifier,
+  createPersistentWindowsPowerShellWorker,
   findDarwinLoopbackSocketUid,
   findLinuxLoopbackSocketUid,
   parseWindowsLoopbackSocketOwner,
@@ -13,6 +17,7 @@ import {
 describe("OS loopback socket owner verification", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.useRealTimers();
   });
   test("parses Linux /proc/net/tcp for matching 127.0.0.1 client->server connection UID", () => {
     // 127.0.0.1 in little-endian hex is 0100007F.
@@ -91,6 +96,36 @@ describe("OS loopback socket owner verification", () => {
 
     verify.dispose?.();
     expect(disposedCount).toBe(1);
+  });
+
+  test("waits out a cold Windows owner lookup but resets a stalled worker", async () => {
+    vi.useFakeTimers();
+    let kills = 0;
+    const worker = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(),
+      stdout: new PassThrough(),
+      stderr: new PassThrough(),
+      killed: false,
+      exitCode: null,
+      kill: () => {
+        kills += 1;
+        return true;
+      },
+    });
+    const windows = createPersistentWindowsPowerShellWorker(
+      () => worker as unknown as ChildProcessWithoutNullStreams,
+    );
+
+    const cold = windows.lookup({ clientPort: 50000, serverPort: 8080 });
+    await vi.advanceTimersByTimeAsync(10_000);
+    worker.stdout.write("1\n");
+    await expect(cold).resolves.toBe(true);
+
+    const stalled = windows.lookup({ clientPort: 50001, serverPort: 8080 });
+    await vi.advanceTimersByTimeAsync(15_000);
+    await expect(stalled).resolves.toBe(false);
+    expect(kills).toBe(1);
+    windows.dispose();
   });
 
   test("looks up macOS socket owners with the system lsof instead of PATH", async () => {
