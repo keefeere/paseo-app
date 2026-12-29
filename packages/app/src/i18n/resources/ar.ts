@@ -2953,6 +2953,12 @@ export const ar: TranslationResources = {
       empty: "تظهر لوحات الملفات هنا عندما تضيف إحدى الإضافات لوحة",
     },
     notifications: {
+      fallbackBody: {
+        agentQuestion: "لدى الوكيل سؤال.",
+        permissionRequested: "تم طلب إذن.",
+        encounteredError: "حدث خطأ.",
+        finishedWorking: "انتهى العمل.",
+      },
       title: "الإشعارات",
       enabled: {
         label: "تفعيل الإشعارات",

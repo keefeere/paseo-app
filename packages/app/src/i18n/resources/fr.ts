@@ -3013,6 +3013,12 @@ export const fr: TranslationResources = {
       empty: "Les panneaux de fichier apparaissent ici quand un plugin en ajoute un",
     },
     notifications: {
+      fallbackBody: {
+        agentQuestion: "L’agent a une question.",
+        permissionRequested: "Autorisation demandée.",
+        encounteredError: "Une erreur s’est produite.",
+        finishedWorking: "Travail terminé.",
+      },
       title: "Notifications",
       enabled: {
         label: "Activer les notifications",

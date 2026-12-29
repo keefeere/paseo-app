@@ -2988,6 +2988,12 @@ export const ru: TranslationResources = {
       empty: "Панели файлов появятся здесь, когда плагин добавит их",
     },
     notifications: {
+      fallbackBody: {
+        agentQuestion: "У агента есть вопрос.",
+        permissionRequested: "Запрошено разрешение.",
+        encounteredError: "Произошла ошибка.",
+        finishedWorking: "Работа завершена.",
+      },
       title: "Уведомления",
       enabled: {
         label: "Включить уведомления",

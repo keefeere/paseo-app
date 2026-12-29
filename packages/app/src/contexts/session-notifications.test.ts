@@ -10,6 +10,7 @@ import {
   deliverPluginOsNotification,
   deliverTerminalAttentionOsNotification,
   getCurrentNotificationPreferences,
+  localizeNotificationBody,
 } from "./session-notifications";
 
 function createNotificationRecorder() {
@@ -374,5 +375,27 @@ describe("session OS notification filtering", () => {
         },
       },
     ]);
+  });
+});
+
+describe("localizeNotificationBody", () => {
+  const translate = (key: string) => `uk:${key}`;
+
+  it("words known English fallbacks and ACP question suffixes in the active language", () => {
+    expect(localizeNotificationBody("Finished working.", translate)).toBe("uk:finishedWorking");
+    expect(localizeNotificationBody(" Permission requested. ", translate)).toBe(
+      "uk:permissionRequested",
+    );
+    expect(localizeNotificationBody("Pick a color: - The agent has a question.", translate)).toBe(
+      "Pick a color: - uk:agentQuestion",
+    );
+  });
+
+  it("keeps any other body and drops an empty one", () => {
+    expect(localizeNotificationBody("Refactored the parser", translate)).toBe(
+      "Refactored the parser",
+    );
+    expect(localizeNotificationBody("   ", translate)).toBeUndefined();
+    expect(localizeNotificationBody(undefined, translate)).toBeUndefined();
   });
 });

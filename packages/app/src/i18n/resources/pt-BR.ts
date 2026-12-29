@@ -2928,6 +2928,12 @@ export const ptBR: TranslationResources = {
       empty: "Os painéis de arquivo aparecem aqui quando um plugin adiciona um",
     },
     notifications: {
+      fallbackBody: {
+        agentQuestion: "O agente tem uma pergunta.",
+        permissionRequested: "Permissão solicitada.",
+        encounteredError: "Ocorreu um erro.",
+        finishedWorking: "Trabalho concluído.",
+      },
       title: "Notificações",
       enabled: {
         label: "Ativar notificações",

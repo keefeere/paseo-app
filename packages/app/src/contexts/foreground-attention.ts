@@ -5,6 +5,7 @@ import {
 } from "@getpaseo/protocol/notification-preferences";
 import type { ToastApi } from "@/components/toast-host";
 import type { SessionState } from "@/stores/session-store";
+import { localizeNotificationBody } from "./session-notifications";
 
 type Attention = Extract<
   SessionOutboundMessage,
@@ -70,7 +71,9 @@ export function createForegroundAttention(options: ForegroundOptions) {
     const label = options.label(agentLabels[reason]);
     return {
       title: hide ? label : join(label, agent?.title),
-      body: hide ? undefined : join(notification?.body.trim(), options.getHostLabel()) || undefined,
+      body: hide
+        ? undefined
+        : join(localizeNotificationBody(notification?.body), options.getHostLabel()) || undefined,
       data: { serverId, agentId, reason, ...(workspaceId ? { workspaceId } : {}) },
     };
   }

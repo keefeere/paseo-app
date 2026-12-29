@@ -2959,6 +2959,12 @@ export const ko: TranslationResources = {
       empty: "플러그인이 파일 패널을 추가하면 여기에 표시됩니다",
     },
     notifications: {
+      fallbackBody: {
+        agentQuestion: "에이전트에게 질문이 있습니다.",
+        permissionRequested: "권한이 요청되었습니다.",
+        encounteredError: "오류가 발생했습니다.",
+        finishedWorking: "작업을 마쳤습니다.",
+      },
       title: "알림",
       enabled: {
         label: "알림 사용",

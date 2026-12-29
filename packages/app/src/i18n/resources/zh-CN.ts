@@ -2914,6 +2914,12 @@ export const zhCN: TranslationResources = {
       empty: "插件添加文件面板后会显示在这里",
     },
     notifications: {
+      fallbackBody: {
+        agentQuestion: "智能体有一个问题。",
+        permissionRequested: "已请求权限。",
+        encounteredError: "遇到错误。",
+        finishedWorking: "已完成工作。",
+      },
       title: "通知",
       enabled: {
         label: "启用通知",

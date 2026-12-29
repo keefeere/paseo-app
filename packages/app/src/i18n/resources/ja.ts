@@ -2914,6 +2914,12 @@ export const ja: TranslationResources = {
       empty: "プラグインがファイルパネルを追加すると、ここに表示されます",
     },
     notifications: {
+      fallbackBody: {
+        agentQuestion: "エージェントから質問があります。",
+        permissionRequested: "許可がリクエストされました。",
+        encounteredError: "エラーが発生しました。",
+        finishedWorking: "作業が完了しました。",
+      },
       title: "通知",
       enabled: {
         label: "通知を有効にする",

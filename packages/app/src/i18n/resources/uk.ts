@@ -2993,6 +2993,12 @@ export const uk = {
       empty: "Панелі файлів з’являться тут, коли плагін додасть їх",
     },
     notifications: {
+      fallbackBody: {
+        agentQuestion: "В агента є запитання.",
+        permissionRequested: "Запит на дозвіл.",
+        encounteredError: "Виникла помилка.",
+        finishedWorking: "Роботу завершено.",
+      },
       title: "Сповіщення",
       enabled: {
         label: "Увімкнути сповіщення",

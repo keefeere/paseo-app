@@ -12,6 +12,7 @@ import {
 } from "@getpaseo/protocol/notification-preferences";
 import type { QueryClient } from "@tanstack/react-query";
 import { APP_SETTINGS_QUERY_KEY, type AppSettings } from "@/hooks/use-settings/storage";
+import { i18n } from "@/i18n/i18next";
 import type { SessionState } from "@/stores/session-store";
 import type { StreamItem } from "@/types/stream";
 import { getIsAppActivelyVisible } from "@/utils/app-visibility";
@@ -31,6 +32,47 @@ export type OsNotificationSender = (payload: {
   body?: string;
   data?: Record<string, unknown>;
 }) => Promise<boolean>;
+
+type NotificationBodyFallbackKey =
+  | "agentQuestion"
+  | "permissionRequested"
+  | "encounteredError"
+  | "finishedWorking";
+
+// The English fallbacks the daemon and `buildAgentAttentionNotificationPayload` write when there
+// is no preview. ACP questions end in the question fallback after their own text.
+const KNOWN_NOTIFICATION_BODY_FALLBACKS: ReadonlyArray<{
+  text: string;
+  key: NotificationBodyFallbackKey;
+}> = [
+  { text: "The agent has a question.", key: "agentQuestion" },
+  { text: "Permission requested.", key: "permissionRequested" },
+  { text: "Encountered an error.", key: "encounteredError" },
+  { text: "Finished working.", key: "finishedWorking" },
+];
+
+function translateFallbackBody(key: NotificationBodyFallbackKey): string {
+  return i18n.t(`settings.notifications.fallbackBody.${key}`);
+}
+
+/** Words a known English fallback body, or its ` - <fallback>` suffix, in the active language. */
+export function localizeNotificationBody(
+  body: string | undefined,
+  translate: (key: NotificationBodyFallbackKey) => string = translateFallbackBody,
+): string | undefined {
+  const trimmed = body?.trim();
+  if (!trimmed) return undefined;
+  for (const entry of KNOWN_NOTIFICATION_BODY_FALLBACKS) {
+    if (trimmed === entry.text) return translate(entry.key);
+    const suffix = ` - ${entry.text}`;
+    if (trimmed.endsWith(suffix)) {
+      const prefix = trimmed.slice(0, -suffix.length).trimEnd();
+      const translated = translate(entry.key);
+      return prefix ? `${prefix} - ${translated}` : translated;
+    }
+  }
+  return trimmed;
+}
 
 export function getCurrentNotificationPreferences(
   queryClient: Pick<QueryClient, "getQueryData">,
@@ -166,7 +208,7 @@ export function deliverAgentAttentionOsNotification(input: {
 
   void input.sendNotification({
     title: notification.title,
-    body: notification.body,
+    body: localizeNotificationBody(notification.body),
     data: notification.data,
   });
   return true;

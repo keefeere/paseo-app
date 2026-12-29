@@ -2962,6 +2962,12 @@ export const en = {
       empty: "File panels appear here when a plugin adds one",
     },
     notifications: {
+      fallbackBody: {
+        agentQuestion: "The agent has a question.",
+        permissionRequested: "Permission requested.",
+        encounteredError: "Encountered an error.",
+        finishedWorking: "Finished working.",
+      },
       title: "Notifications",
       enabled: {
         label: "Enable notifications",

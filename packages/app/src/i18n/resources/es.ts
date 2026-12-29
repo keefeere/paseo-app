@@ -2946,6 +2946,12 @@ export const es: TranslationResources = {
       empty: "Los paneles de archivo aparecen aquí cuando un plugin añade uno",
     },
     notifications: {
+      fallbackBody: {
+        agentQuestion: "El agente tiene una pregunta.",
+        permissionRequested: "Permiso solicitado.",
+        encounteredError: "Se produjo un error.",
+        finishedWorking: "Trabajo terminado.",
+      },
       title: "Notificaciones",
       enabled: {
         label: "Activar notificaciones",
