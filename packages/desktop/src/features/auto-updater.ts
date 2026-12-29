@@ -37,7 +37,12 @@ let cachedStagingUserIdPromise: Promise<string> | null = null;
 const UPDATE_CHANNEL_NOT_PUBLISHED_CODES = new Set([
   "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND",
   "ERR_UPDATER_NO_PUBLISHED_VERSIONS",
+  // Fork: the fork feed publishes only prereleases, so Stable finds no latest release.
+  "ERR_UPDATER_LATEST_VERSION_NOT_FOUND",
 ]);
+// electron-updater reports that missing latest release inside an invalid-feed error.
+const INVALID_RELEASE_FEED_CODE = "ERR_UPDATER_INVALID_RELEASE_FEED";
+const NO_LATEST_RELEASE_MESSAGE = "Unable to find latest version on GitHub";
 
 interface AppUpdateLogSink {
   info(message: string, details: object): void;
@@ -82,12 +87,16 @@ export function createAppUpdateLifecycleLogger(logger: AppUpdateLogSink) {
 const updateLifecycleLog = createAppUpdateLifecycleLogger(log);
 
 export function isUpdateChannelNotPublished(error: unknown): boolean {
-  const isErrorObject = typeof error === "object" && error !== null;
-  if (!isErrorObject || !("code" in error)) {
-    return false;
-  }
-  const { code } = error;
-  return typeof code === "string" && UPDATE_CHANNEL_NOT_PUBLISHED_CODES.has(code);
+  if (typeof error !== "object" || error === null) return false;
+  const { code, message } = error as { code?: unknown; message?: unknown };
+  if (typeof code !== "string") return false;
+  if (UPDATE_CHANNEL_NOT_PUBLISHED_CODES.has(code)) return true;
+  // Any other unreadable feed stays a visible error.
+  return (
+    code === INVALID_RELEASE_FEED_CODE &&
+    typeof message === "string" &&
+    message.includes(NO_LATEST_RELEASE_MESSAGE)
+  );
 }
 
 export async function resolveStagingUserId(filePath: string): Promise<string> {
