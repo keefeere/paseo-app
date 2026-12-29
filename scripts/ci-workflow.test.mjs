@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -905,6 +908,97 @@ test("fork desktop releases create the draft on the checked-out commit and requi
     workflow,
     /else\n\s+# Fork: .*\n\s+expected_manifests=\("\$\{RELEASE_CHANNEL\}-linux\.yml"\)\n/,
   );
+});
+
+// Fork: Windows ships as a later dispatch onto the published Linux prerelease.
+function runForkFinalize({ results, assets }) {
+  const workflow = loadWorkflowYaml(".github/workflows/desktop-release.yml");
+  const step = workflow.jobs["finalize-rollout"].steps.find(
+    (candidate) => candidate.name === "Assemble manifests and publish release",
+  );
+  const script = step.run
+    .replaceAll("${{ github.repository }}", "keefeere/paseo-app")
+    .replace(/\$\{\{ needs\.publish-(\w+)\.result \}\}/g, (_match, platform) => results[platform]);
+  const directory = mkdtempSync(join(tmpdir(), "fork-finalize-"));
+  try {
+    const bin = join(directory, "bin");
+    const work = join(directory, "work");
+    mkdirSync(bin);
+    mkdirSync(join(work, "release-manifests", "windows-manifest"), { recursive: true });
+    // Copies, not a symlink: isMainModule compares the script path with its real path.
+    mkdirSync(join(work, "scripts"));
+    for (const name of [
+      "github-release.mjs",
+      "is-main-module.mjs",
+      "merge-mac-manifest.mjs",
+      "stamp-rollout.mjs",
+      "validate-desktop-manifests.mjs",
+    ]) {
+      copyFileSync(new URL(`scripts/${name}`, repoRoot), join(work, "scripts", name));
+    }
+    symlinkSync(new URL("node_modules", repoRoot).pathname, join(work, "node_modules"));
+    writeFileSync(
+      join(work, "release-manifests", "windows-manifest", "beta.yml"),
+      "version: 0.22.4-beta.906\npath: Paseo-Setup-0.22.4-beta.906-x64.exe\n",
+    );
+    const log = join(directory, "gh.log");
+    writeFileSync(
+      join(bin, "gh"),
+      [
+        "#!/usr/bin/env bash",
+        'echo "$*" >> "$GH_LOG"',
+        'case "$1 $2" in',
+        '  \'api repos/keefeere/paseo-app/releases/tags/v0.22.4-beta.906\') echo \'{"tag_name":"v0.22.4-beta.906","draft":false}\' ;;',
+        '  "release view") printf "%s" "$GH_ASSETS" ;;',
+        "esac",
+      ].join("\n"),
+    );
+    chmodSync(join(bin, "gh"), 0o755);
+    const result = spawnSync("bash", ["-c", script], {
+      cwd: work,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH}`,
+        GH_LOG: log,
+        GH_ASSETS: assets.join("\n"),
+        RELEASE_CHANNEL: "beta",
+        RELEASE_TAG: "v0.22.4-beta.906",
+        IS_PRERELEASE: "true",
+        ROLLOUT_HOURS: "0",
+      },
+    });
+    return {
+      status: result.status,
+      stderr: result.stdout + result.stderr,
+      gh: readFileSync(log, "utf8"),
+    };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+test("a fork Windows dispatch adds beta.yml and leaves the published Linux manifest alone", () => {
+  const run = runForkFinalize({
+    results: { macos: "skipped", linux: "skipped", windows: "success" },
+    assets: ["beta-linux.yml", "Paseo-x86_64.AppImage", "Paseo-Setup-0.22.4-beta.906-x64.exe"],
+  });
+
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.gh, /^release upload v0\.22\.4-beta\.906 \S+\/final\/beta\.yml --clobber/m);
+  assert.doesNotMatch(run.gh, /beta-linux\.yml|release download|delete-asset/);
+  assert.match(run.gh, /^release edit v0\.22\.4-beta\.906 .*--draft=false .*--prerelease$/m);
+});
+
+test("a fork Windows dispatch keeps a release without a Linux manifest in draft", () => {
+  const run = runForkFinalize({
+    results: { macos: "skipped", linux: "skipped", windows: "success" },
+    assets: [],
+  });
+
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /Missing updater manifests: beta-linux\.yml/);
+  assert.doesNotMatch(run.gh, /release edit/);
 });
 
 test("macOS release xcrun wrapper retries transient stapling and notarization failures without rebuilding", async (t) => {
