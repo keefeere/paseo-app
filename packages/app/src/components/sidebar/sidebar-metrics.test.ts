@@ -7,6 +7,7 @@ import {
   sidebarMetrics,
   sidebarSpacingRatio,
   leadingLineGap,
+  sectionHeaderHitSlop,
   SIDEBAR_SECTION_RULE,
   type SidebarItemKind,
 } from "./sidebar-metrics";
@@ -181,8 +182,10 @@ describe("sidebar rows follow the Sidebar row spacing slider", () => {
       for (const [name, value] of Object.entries(heightsOf(half))) {
         const full = at(heightsOf(metrics)[name as keyof ReturnType<typeof heightsOf>], sizing);
         const tightest = at(heightsOf(zero)[name as keyof ReturnType<typeof heightsOf>], sizing);
-        expect(at(value, sizing), name).toBeLessThan(full);
-        expect(tightest, name).toBeLessThan(at(value, sizing));
+        expect(at(value, sizing), name).toBeLessThanOrEqual(full);
+        expect(tightest, name).toBeLessThanOrEqual(at(value, sizing));
+        // Touch boxes stop at the 28pt minimum hit region; pointer boxes keep tightening.
+        if (sizing === "pointer") expect(tightest, name).toBeLessThan(at(value, sizing));
       }
       expect(at(half.lead("groupHeader"), sizing)).toBeLessThanOrEqual(
         at(metrics.lead("groupHeader"), sizing),
@@ -223,9 +226,38 @@ describe("sidebar rows follow the Sidebar row spacing slider", () => {
     });
   }
 
+  it("keeps 0.1875 of the default spacing at 0%", () => {
+    const zero = sidebarMetrics(initialUiBaseFontSize, initialUiBaseFontSize, 0);
+    expect(zero.rowPadding).toBe(8 * 0.1875);
+    expect(zero.itemGap).toBe(2 * 0.1875);
+    expect(zero.groupPadding).toBe(14 * 0.1875);
+    // A pointer row: an 18px title line plus 0.1875 of the other 16px.
+    expect(at(zero.rowHeight, "pointer")).toBe(21);
+    // From a pointer row's avatar to the next section title: 29px at 100%.
+    const rowToTitle =
+      zero.rowPadding +
+      (zero.titleLine - iconSizeFor("md").pointer) / 2 +
+      zero.itemGap +
+      at(zero.tail("row"), "pointer") +
+      at(SIDEBAR_SECTION_RULE, "pointer") +
+      at(zero.sectionTop, "pointer");
+    expect(rowToTitle).toBeCloseTo(29 * 0.1875);
+  });
+
+  it("keeps every touch press area at the 28pt minimum or larger at 0%", () => {
+    for (const font of [initialUiBaseFontSize, 21, 28]) {
+      const zero = sidebarMetrics(font, initialUiBaseFontSize, 0);
+      for (const value of [zero.rowHeight, zero.groupHeight, zero.linkHeight, zero.compactHeight]) {
+        expect(at(value, "touch")).toBeGreaterThanOrEqual(28);
+      }
+      const reach = sectionHeaderHitSlop("touch");
+      expect(at(zero.sectionHeight, "touch") + reach.top + reach.bottom).toBeGreaterThanOrEqual(28);
+    }
+  });
+
   it("never asks for negative section padding at any slider and font size", () => {
-    for (const ratio of [0, 0.25, 0.5, 1, 1.25]) {
-      for (const font of [initialUiBaseFontSize, 21, 28]) {
+    for (const ratio of [0, 0.1, 0.25, 0.5, 1, 1.25]) {
+      for (const font of [initialUiBaseFontSize, 16, 18, 21, 24, 28, 32]) {
         const m = sidebarMetrics(font, initialUiBaseFontSize, ratio);
         for (const sizing of SIZINGS) {
           for (const kind of KINDS) {

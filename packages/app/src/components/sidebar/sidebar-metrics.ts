@@ -50,14 +50,23 @@ export function sidebarSpacingRatio(theme: Pick<Theme, "sidebarSpacing">): numbe
   return theme.sidebarSpacing[4] / SPACING[4];
 }
 
+/** The share of the default spacing the sidebar keeps at 0%. */
+const MIN_SIDEBAR_SPACING_SHARE = 0.1875;
+
 /**
  * How much of its default padding and section spacing the sidebar keeps at a slider ratio: all of
- * it at 100%, a quarter at 0% so every section distance stays positive, a little more above 100%.
- * Glyphs and text lines are not spacing, so they keep their size.
+ * it at 100%, `MIN_SIDEBAR_SPACING_SHARE` at 0%, and a little more up to 125%. Each section
+ * distance that would go negative is clamped at zero on its own (see `lead` and `tail`). Glyphs
+ * and text lines are not spacing, so they keep their size.
  */
 function sidebarSpacingShare(ratio: number): number {
-  return 0.25 + 0.75 * Math.min(1.25, Math.max(0, ratio));
+  const clamped = Math.min(1.25, Math.max(0, ratio));
+  if (clamped <= 1) return MIN_SIDEBAR_SPACING_SHARE + (1 - MIN_SIDEBAR_SPACING_SHARE) * clamped;
+  return 1 + 0.75 * (clamped - 1);
 }
+
+/** Apple's minimum touch hit region, the smallest touch control upstream draws. */
+const MIN_TOUCH_HIT = 28;
 
 /** What a sidebar list item is, as far as the spacing around it goes. */
 export type SidebarItemKind = "row" | "headerRow" | "groupHeader" | "link";
@@ -106,6 +115,8 @@ const SECTION_HEADER_HEIGHTS = perSizing(
   (sizing) => TITLE_PADDINGS[sizing].above + SIDEBAR_TEXT_LINE + TITLE_PADDINGS[sizing].below,
 );
 
+const SECTION_HEADER_TOUCH_REACH = (TOUCH_TARGET - SECTION_HEADER_HEIGHTS.touch) / 2;
+
 export const SIDEBAR_SECTION_RULE = bySizing(SECTION_RULES);
 /** Under a folded bar: touch-sized its title ends the section as an open section's content does. */
 const SIDEBAR_FOLDED_SECTION_TAIL = bySizing({
@@ -139,9 +150,15 @@ export function sidebarMetrics(
   const rowPadding = spaced(SIDEBAR_ROW_PADDING);
   const itemGap = spaced(SIDEBAR_ITEM_GAP);
   const textLine = px(SIDEBAR_TEXT_LINE);
-  /** A box that keeps `content` and only the slider's share of the padding around it. */
-  function spacedBox(heights: SizingValue, content: SizingValue) {
-    return perSizing((sizing) => content[sizing] + (heights[sizing] - content[sizing]) * share);
+  /**
+   * A box that keeps `content` and only the slider's share of the padding around it. Touch-sized
+   * its press area, the box plus `touchReach` on each side, never drops below `MIN_TOUCH_HIT`.
+   */
+  function spacedBox(heights: SizingValue, content: SizingValue, touchReach = 0) {
+    return perSizing((sizing) => {
+      const box = content[sizing] + (heights[sizing] - content[sizing]) * share;
+      return sizing === "touch" ? Math.max(box, MIN_TOUCH_HIT - 2 * touchReach) : box;
+    });
   }
   const textContent = { touch: textLine, pointer: textLine };
   const heights = {
@@ -150,12 +167,14 @@ export function sidebarMetrics(
     link: spacedBox(scaled({ touch: 36, pointer: 24 }), textContent),
   };
   // A row's minimum is its title line plus the slider's share of the rest.
-  const rowHeights = perSizing(
-    (sizing) => titleLine + (px(ROW_HEIGHTS[sizing]) - px(SIDEBAR_ROW_TITLE_LINE)) * share,
-  );
+  const rowHeights = perSizing((sizing) => {
+    const box = titleLine + (px(ROW_HEIGHTS[sizing]) - px(SIDEBAR_ROW_TITLE_LINE)) * share;
+    return sizing === "touch" ? Math.max(box, MIN_TOUCH_HIT) : box;
+  });
   const above = perSizing((sizing) => spaced(TITLE_PADDINGS[sizing].above));
   const below = perSizing((sizing) => spaced(TITLE_PADDINGS[sizing].below));
-  const bar = spacedBox(scaled(SECTION_HEADER_HEIGHTS), textContent);
+  // A touch bar's press area reaches `sectionHeaderHitSlop` past it on each side.
+  const bar = spacedBox(scaled(SECTION_HEADER_HEIGHTS), textContent, SECTION_HEADER_TOUCH_REACH);
 
   function inset(kind: SidebarItemKind, sizing: ControlSizing, edge: "first" | "last") {
     const glyph = LEADING_GLYPH[sizing];
@@ -225,7 +244,7 @@ export function sectionHeaderHitSlop(sizing: ControlSizing): {
   top: number;
   bottom: number;
 } {
-  const reach = sizing === "touch" ? (TOUCH_TARGET - SECTION_HEADER_HEIGHTS.touch) / 2 : 0;
+  const reach = sizing === "touch" ? SECTION_HEADER_TOUCH_REACH : 0;
   return { top: reach, bottom: reach };
 }
 
