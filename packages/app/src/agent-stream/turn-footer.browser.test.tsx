@@ -80,12 +80,15 @@ it.each([
     language: "en",
     timing: { completedAt: FRIDAY_NIGHT, durationMs: 26_000 },
     duration: "Worked for 26s",
+    timestamp: "Friday 11:11 PM",
   },
   // CJK glyphs make the shorter string paint wider in every font.
   {
     language: "ja",
     timing: { completedAt: FRIDAY_NIGHT, durationMs: 59 * 60_000 + 58_000 },
-    duration: "作業時間 59m 58s",
+    // Fork: durations and weekdays are worded in the active language.
+    duration: "作業時間 59分58秒",
+    timestamp: "金曜日 11:11 PM",
   },
 ])("keeps both timing labels on one line when the chat has room ($language)", async (input) => {
   await i18n.changeLanguage(input.language);
@@ -94,7 +97,7 @@ it.each([
 
   expect(paintedLinesByLabel(host)).toEqual({
     [input.duration]: 1,
-    "Friday 11:11 PM": 1,
+    [input.timestamp]: 1,
   });
 });
 
