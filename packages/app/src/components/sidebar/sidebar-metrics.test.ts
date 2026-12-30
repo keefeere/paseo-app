@@ -4,6 +4,7 @@ import { iconSizeFor, type ControlSizing } from "@/components/ui/control-geometr
 import { initialUiBaseFontSize } from "@/constants/presentation";
 import { SPACING } from "@/styles/theme";
 import {
+  groupHeaderHitSlop,
   sidebarMetrics,
   sidebarSpacingRatio,
   leadingLineGap,
@@ -244,12 +245,42 @@ describe("sidebar rows follow the Sidebar row spacing slider", () => {
     expect(rowToTitle).toBeCloseTo(29 * 0.1875);
   });
 
+  // A folded project header is laid out as tall as its group height and its '+', which is as tall
+  // as the header touch-sized and 24 pointer-sized. Its block ends with the group padding.
+  const projectPitch = (m: ReturnType<typeof sidebarMetrics>, sizing: ControlSizing) =>
+    Math.max(
+      at(m.groupHeight, sizing),
+      sizing === "touch" ? Math.min(44, m.groupHeights.touch) : 24,
+    ) +
+    m.itemGap +
+    m.groupPadding;
+  const pinnedPitch = (m: ReturnType<typeof sidebarMetrics>, sizing: ControlSizing) =>
+    at(m.rowHeight, sizing) + m.itemGap;
+
+  it("stacks folded touch project headers at the pinned rows' pitch at 0%", () => {
+    const zero = sidebarMetrics(initialUiBaseFontSize, initialUiBaseFontSize, 0);
+    expect(projectPitch(zero, "touch")).toBe(pinnedPitch(zero, "touch"));
+    expect(projectPitch(zero, "touch")).toBeCloseTo(28.375);
+    expect(projectPitch(zero, "pointer")).toBe(27);
+  });
+
+  it("keeps the project header pitch at 100%", () => {
+    expect(projectPitch(metrics, "touch")).toBe(60);
+    expect(projectPitch(metrics, "pointer")).toBe(46);
+    expect(groupHeaderHitSlop("pointer")).toEqual({ top: 0, bottom: 0 });
+  });
+
   it("keeps every touch press area at the 28pt minimum or larger at 0%", () => {
     for (const font of [initialUiBaseFontSize, 21, 28]) {
       const zero = sidebarMetrics(font, initialUiBaseFontSize, 0);
-      for (const value of [zero.rowHeight, zero.groupHeight, zero.linkHeight, zero.compactHeight]) {
+      for (const value of [zero.rowHeight, zero.linkHeight, zero.compactHeight]) {
         expect(at(value, "touch")).toBeGreaterThanOrEqual(28);
       }
+      const groupReach = groupHeaderHitSlop("touch");
+      expect(groupReach.top).toBeLessThanOrEqual(zero.groupPadding);
+      expect(
+        at(zero.groupHeight, "touch") + groupReach.top + groupReach.bottom,
+      ).toBeGreaterThanOrEqual(28);
       const reach = sectionHeaderHitSlop("touch");
       expect(at(zero.sectionHeight, "touch") + reach.top + reach.bottom).toBeGreaterThanOrEqual(28);
     }

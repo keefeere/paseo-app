@@ -2,6 +2,7 @@ import {
   SIDEBAR_CONTENT_END_INSET,
   SIDEBAR_TRAILING_CONTROL_GAP,
   TRAILING_GLYPH_INSET,
+  groupHeaderHitSlop,
   trailingRailMargin,
   sidebarMetricsForTheme,
 } from "@/components/sidebar/sidebar-metrics";
@@ -13,11 +14,17 @@ import Plus from "lucide-react-native/icons/plus";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import ChevronUp from "lucide-react-native/icons/chevron-up";
-import { bySizing, iconSizeFor, TOUCH_TARGET } from "@/components/ui/control-geometry";
+import {
+  bySizing,
+  controlSizingForLayout,
+  iconSizeFor,
+  TOUCH_TARGET,
+} from "@/components/ui/control-geometry";
 import { DensityIcon } from "@/components/ui/density-icon";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
+import { useIsCompactFormFactor } from "@/constants/layout";
 import { isWeb } from "@/constants/platform";
 import { densityIconBox } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
@@ -156,6 +163,7 @@ export function SidebarGroupNewWorkspaceButton({
   testID: string;
 }) {
   const { t } = useTranslation();
+  const hitSlop = groupHeaderHitSlop(controlSizingForLayout(useIsCompactFormFactor()));
   const pressableStyle = useCallback(
     () => [newWorkspaceStyles.button, !visible && newWorkspaceStyles.hidden],
     [visible],
@@ -176,6 +184,7 @@ export function SidebarGroupNewWorkspaceButton({
           <PressHighlight
             style={pressableStyle}
             onPress={handlePress}
+            hitSlop={hitSlop}
             accessibilityRole={isWeb ? undefined : "button"}
             accessibilityLabel={accessibilityLabel}
             testID={testID}
@@ -209,42 +218,48 @@ export function SidebarGroupNewWorkspaceButton({
   );
 }
 
-const newWorkspaceStyles = StyleSheet.create((theme) => ({
-  slot: {
-    width: bySizing({ touch: TOUCH_TARGET, pointer: 24 }),
-    height: bySizing({ touch: TOUCH_TARGET, pointer: 24 }),
-    marginRight: bySizing({ touch: TRAILING_GLYPH_INSET - TOUCH_TARGET / 2, pointer: 0 }),
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  button: {
-    width: bySizing({ touch: TOUCH_TARGET, pointer: 24 }),
-    height: bySizing({ touch: TOUCH_TARGET, pointer: 24 }),
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  visual: {
-    width: bySizing({ touch: 28, pointer: 24 }),
-    height: bySizing({ touch: 28, pointer: 24 }),
-    borderRadius: theme.borderRadius.md,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  visualHovered: {
-    backgroundColor: theme.colors.surfaceSidebarHover,
-  },
-  hidden: {
-    opacity: 0,
-  },
-  tooltipRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[2],
-  },
-  tooltipText: {
-    color: theme.colors.foreground,
-    fontSize: theme.fontSize.base,
-  },
-}));
+const newWorkspaceStyles = StyleSheet.create((theme) => {
+  // Touch-sized the button is a touch target, but never taller than the header, so it never holds
+  // the header taller than the slider asks for; its press area reaches as far as the header's.
+  const touchHeight = Math.min(TOUCH_TARGET, sidebarMetricsForTheme(theme).groupHeights.touch);
+  const height = bySizing({ touch: touchHeight, pointer: 24 });
+  return {
+    slot: {
+      width: bySizing({ touch: TOUCH_TARGET, pointer: 24 }),
+      height,
+      marginRight: bySizing({ touch: TRAILING_GLYPH_INSET - TOUCH_TARGET / 2, pointer: 0 }),
+      alignItems: "center",
+      justifyContent: "center",
+      flexShrink: 0,
+    },
+    button: {
+      width: bySizing({ touch: TOUCH_TARGET, pointer: 24 }),
+      height,
+      alignItems: "center",
+      justifyContent: "center",
+      flexShrink: 0,
+    },
+    visual: {
+      width: bySizing({ touch: 28, pointer: 24 }),
+      height: bySizing({ touch: 28, pointer: 24 }),
+      borderRadius: theme.borderRadius.md,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    visualHovered: {
+      backgroundColor: theme.colors.surfaceSidebarHover,
+    },
+    hidden: {
+      opacity: 0,
+    },
+    tooltipRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing[2],
+    },
+    tooltipText: {
+      color: theme.colors.foreground,
+      fontSize: theme.fontSize.base,
+    },
+  };
+});

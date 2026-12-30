@@ -117,6 +117,15 @@ const SECTION_HEADER_HEIGHTS = perSizing(
 
 const SECTION_HEADER_TOUCH_REACH = (TOUCH_TARGET - SECTION_HEADER_HEIGHTS.touch) / 2;
 
+/** The space every group block ends with, open or folded. */
+const SIDEBAR_GROUP_PADDING = SPACING[3.5];
+/**
+ * Touch-sized, a group header's press area reaches up across the group padding above it at 0%,
+ * which is empty: the block before ends with it, and nothing there reaches down. Below it there is
+ * only an item gap when the group is open, so the press area does not reach down.
+ */
+const GROUP_HEADER_TOUCH_REACH = SIDEBAR_GROUP_PADDING * MIN_SIDEBAR_SPACING_SHARE;
+
 export const SIDEBAR_SECTION_RULE = bySizing(SECTION_RULES);
 /** Under a folded bar: touch-sized its title ends the section as an open section's content does. */
 const SIDEBAR_FOLDED_SECTION_TAIL = bySizing({
@@ -152,18 +161,23 @@ export function sidebarMetrics(
   const textLine = px(SIDEBAR_TEXT_LINE);
   /**
    * A box that keeps `content` and only the slider's share of the padding around it. Touch-sized
-   * its press area, the box plus `touchReach` on each side, never drops below `MIN_TOUCH_HIT`.
+   * its press area, the box plus `touchSlop` beyond it, never drops below `MIN_TOUCH_HIT`.
    */
-  function spacedBox(heights: SizingValue, content: SizingValue, touchReach = 0) {
+  function spacedBox(heights: SizingValue, content: SizingValue, touchSlop = 0) {
     return perSizing((sizing) => {
       const box = content[sizing] + (heights[sizing] - content[sizing]) * share;
-      return sizing === "touch" ? Math.max(box, MIN_TOUCH_HIT - 2 * touchReach) : box;
+      return sizing === "touch" ? Math.max(box, MIN_TOUCH_HIT - touchSlop) : box;
     });
   }
   const textContent = { touch: textLine, pointer: textLine };
   const heights = {
     headerRow: spacedBox(scaled(ONE_LINE_ROW_HEIGHTS), LEADING_GLYPH),
-    groupHeader: spacedBox(scaled({ touch: TOUCH_TARGET, pointer: 30 }), LEADING_GLYPH),
+    // At 0% a folded group's header, gap and padding add up to a one-line row and its gap.
+    groupHeader: spacedBox(
+      scaled({ touch: TOUCH_TARGET, pointer: 30 }),
+      LEADING_GLYPH,
+      GROUP_HEADER_TOUCH_REACH,
+    ),
     link: spacedBox(scaled({ touch: 36, pointer: 24 }), textContent),
   };
   // A row's minimum is its title line plus the slider's share of the rest.
@@ -174,7 +188,11 @@ export function sidebarMetrics(
   const above = perSizing((sizing) => spaced(TITLE_PADDINGS[sizing].above));
   const below = perSizing((sizing) => spaced(TITLE_PADDINGS[sizing].below));
   // A touch bar's press area reaches `sectionHeaderHitSlop` past it on each side.
-  const bar = spacedBox(scaled(SECTION_HEADER_HEIGHTS), textContent, SECTION_HEADER_TOUCH_REACH);
+  const bar = spacedBox(
+    scaled(SECTION_HEADER_HEIGHTS),
+    textContent,
+    2 * SECTION_HEADER_TOUCH_REACH,
+  );
 
   function inset(kind: SidebarItemKind, sizing: ControlSizing, edge: "first" | "last") {
     const glyph = LEADING_GLYPH[sizing];
@@ -223,9 +241,11 @@ export function sidebarMetrics(
     metaLine: px(SIDEBAR_ROW_META_LINE - tightness),
     groupFontSize: px(13),
     compactPadding: spaced(SPACING[1]),
-    groupPadding: spaced(SPACING[3.5]),
+    groupPadding: spaced(SIDEBAR_GROUP_PADDING),
     rowHeight: bySizing(rowHeights),
     groupHeight: bySizing(heights.groupHeader),
+    /** Per sizing, for a control that spans a group header, such as its touch '+'. */
+    groupHeights: heights.groupHeader,
     linkHeight: bySizing(heights.link),
     compactHeight: bySizing(heights.headerRow),
     sectionHeight: bySizing(bar),
@@ -246,6 +266,11 @@ export function sectionHeaderHitSlop(sizing: ControlSizing): {
 } {
   const reach = sizing === "touch" ? SECTION_HEADER_TOUCH_REACH : 0;
   return { top: reach, bottom: reach };
+}
+
+/** Touch-sized, a group header's press area reaches into the empty group padding above it. */
+export function groupHeaderHitSlop(sizing: ControlSizing): { top: number; bottom: number } {
+  return { top: sizing === "touch" ? GROUP_HEADER_TOUCH_REACH : 0, bottom: 0 };
 }
 
 /**

@@ -23,7 +23,7 @@ import {
   SidebarInlineChevron,
   sidebarGroupStyles,
 } from "@/components/sidebar/sidebar-group-header";
-import { sectionActionSlot } from "@/components/sidebar/sidebar-metrics";
+import { groupHeaderHitSlop, sectionActionSlot } from "@/components/sidebar/sidebar-metrics";
 import { getSidebarRowBackdrop } from "@/components/sidebar/sidebar-row-backdrop";
 import { SidebarSectionHeader } from "@/components/sidebar/sidebar-section-header";
 import { useLongPressDragInteraction } from "@/components/sidebar/use-long-press-drag-interaction";
@@ -280,6 +280,7 @@ function GroupHeaderWithMenu({
   dragHandleProps?: DraggableListDragHandleProps;
 }) {
   const [isHovered, setIsHovered] = useState(false);
+  const hitSlop = groupHeaderHitSlop(controlSizingForLayout(useIsCompactFormFactor()));
   const [isHighlighted, setIsHighlighted] = useState(false);
   const [contextMenuOpen, setContextMenuOpen] = useState(false);
   const localDaemonServerId = useLocalDaemonServerId();
@@ -379,6 +380,7 @@ function GroupHeaderWithMenu({
           accessibilityRole="button"
           accessibilityState={accessibilityState}
           aria-expanded={openedWorkspace ? undefined : !header.collapsed}
+          hitSlop={hitSlop}
           style={rowStyle}
           highlightStyle={sidebarGroupStyles.headerPressed}
           onHighlightChange={setIsHighlighted}
@@ -432,6 +434,7 @@ function PlainGroupHeader({
   dragHandleProps?: DraggableListDragHandleProps;
 }) {
   const [isHovered, setIsHovered] = useState(false);
+  const hitSlop = groupHeaderHitSlop(controlSizingForLayout(useIsCompactFormFactor()));
   const [isHighlighted, setIsHighlighted] = useState(false);
 
   const interaction = useLongPressDragInteraction({
@@ -494,6 +497,7 @@ function PlainGroupHeader({
         accessibilityLabel={hasExplicitLabel ? header.label : undefined}
         accessibilityState={accessibilityState}
         aria-expanded={!header.collapsed}
+        hitSlop={hitSlop}
         style={rowStyle}
         highlightStyle={sidebarGroupStyles.headerPressed}
         onHighlightChange={setIsHighlighted}
